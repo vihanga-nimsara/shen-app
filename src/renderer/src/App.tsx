@@ -92,6 +92,7 @@ import {
   trackKey,
   formatDuration,
   coverUrl,
+  heroCoverUrl,
   type Track,
   type Playlist,
   type Status,
@@ -114,6 +115,7 @@ import { VitalsWidget, type VitalsRing, type VitalsStat } from './components/ui/
 import { MinimalStepsCard } from './components/ui/minimal-steps-card'
 import { Alert, AlertAction, AlertDescription } from './components/ui/alert'
 import { Button } from './components/ui/button'
+import { StackedEmptyState } from './components/ui/stacked-empty-state'
 import { NotificationList, type AppNotification } from './components/ui/notification-list'
 import { SettingDropdown } from './components/ui/setting-dropdown'
 import { GlassIconReveal } from './components/ui/glass-reveal-21st'
@@ -566,6 +568,9 @@ export default function App() {
       setError('')
       try {
         await discordPlay(track.url)
+        // Discord owns playback now; drop the local track so Now Playing
+        // follows the server queue instead of the last browser play.
+        setCurrent(null)
         await refreshStatus()
       } catch (err) {
         setError(errorMessage(err))
@@ -918,8 +923,11 @@ export default function App() {
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const greetingMark = greetingEmoji(new Date())
 
-  const dockTrack = current ?? status?.nowPlaying ?? null
-  const nowTrack = current ?? status?.nowPlaying ?? null
+  // Local browser playback only owns the deck while it is actually playing;
+  // otherwise follow the Discord session so the card moves with the queue.
+  const localPlaying = Boolean(current) && playing
+  const dockTrack = (localPlaying ? current : status?.nowPlaying ?? current) ?? null
+  const nowTrack = dockTrack
   const relatedTracks = (() => {
     const pool = [...library, ...(status?.history ?? [])]
     const seen = new Set<string>()
@@ -935,7 +943,13 @@ export default function App() {
     }
     return [...sameArtist, ...others].slice(0, 8)
   })()
-  const dockSource = current ? 'Browser' : dockTrack ? 'Discord' : null
+  const dockSource = localPlaying
+    ? 'Browser'
+    : status?.nowPlaying
+      ? 'Discord'
+      : current
+        ? 'Browser'
+        : null
   const updateInfo = updateMessage(update)
   const statusGuild =
     status?.guilds?.find((entry) => entry.inVoice) ??
@@ -1646,6 +1660,8 @@ export default function App() {
                   await refreshStatus()
                 })
               }
+              onFindMusic={() => openView('search')}
+              onOpenQueue={() => openView('queue')}
             />
           ) : null}
 
@@ -1666,7 +1682,7 @@ export default function App() {
                         index={index}
                         active={index === status.position}
                         playing={index === status.position && status.playing}
-                        onPlay={() => play(track)}
+                        onPlay={() => void startDiscord(track)}
                         favorite={isFavorite(track)}
                         onFavorite={() => favorite(track)}
                         onMoveUp={() => moveLive(index, index - 1)}
@@ -1713,7 +1729,7 @@ export default function App() {
                         key={track.id ?? `${trackKey(track)}-${index}`}
                         track={track}
                         index={index}
-                        onPlay={() => play(track)}
+                        onPlay={() => void startDiscord(track)}
                         favorite={isFavorite(track)}
                         onFavorite={() => favorite(track)}
                         onMoveUp={() => movePending(index, index - 1)}
@@ -2737,7 +2753,9 @@ function NowPlaying({
   onPlay,
   onSkip,
   onStop,
-  onVolume
+  onVolume,
+  onFindMusic,
+  onOpenQueue
 }: {
   current: Track | null
   playing: boolean
@@ -2748,8 +2766,20 @@ function NowPlaying({
   onSkip: () => void
   onStop: () => void
   onVolume: (volume: number) => void
+  onFindMusic: () => void
+  onOpenQueue: () => void
 }) {
-  const track = current ?? status?.nowPlaying ?? null
+  // A local browser track only counts while it is actually playing; once the
+  // Discord queue takes over, the card follows the server's current track.
+  const localPlaying = Boolean(current) && playing
+  const track = localPlaying ? current : status?.nowPlaying ?? current ?? null
+  const source = localPlaying
+    ? 'Browser'
+    : status?.nowPlaying
+      ? 'Discord'
+      : current
+        ? 'Browser'
+        : 'Discord'
   const lastPing = pingSamples[pingSamples.length - 1]?.ms ?? null
   const online = Boolean(status?.botReady)
 
@@ -2797,12 +2827,28 @@ function NowPlaying({
 ﻿        {track ? (
           <div className="now-card">
             {coverUrl(track) ? (
-              <img src={coverUrl(track) ?? undefined} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+              <div
+                className="now-cover"
+                style={{
+                  backgroundImage: `url(${heroCoverUrl(track) ?? coverUrl(track)})`
+                }}
+              >
+                <img
+                  src={heroCoverUrl(track) ?? undefined}
+                  alt=""
+                  onError={(e) => {
+                    const img = e.currentTarget
+                    const fallback = coverUrl(track)
+                    if (fallback && !img.src.endsWith(fallback)) img.src = fallback
+                    else img.style.visibility = 'hidden'
+                  }}
+                />
+              </div>
             ) : (
-              <div />
+              <div className="now-cover now-cover--empty" />
             )}
             <div>
-              <div className="pill">{current ? 'Browser' : 'Discord'}</div>
+              <div className="pill">{source}</div>
               <h2>{track.title}</h2>
               <div className="muted">
                 {track.artist || 'Unknown artist'}
@@ -2822,7 +2868,22 @@ function NowPlaying({
             </div>
           </div>
         ) : (
-          <div className="now-empty">Nothing is playing. Search or pick a track to start.</div>
+          <StackedEmptyState
+            icon={SearchIcon}
+            title="Nothing is playing"
+            description="Search for a song or pick a track from your queue and Shen will start it here."
+            className="now-empty"
+            actions={
+              <>
+                <button type="button" className="se-btn se-btn--blue" onClick={onFindMusic}>
+                  <SearchIcon size={14} strokeWidth={2.5} /> Find music
+                </button>
+                <button type="button" className="se-btn se-btn--ghost" onClick={onOpenQueue}>
+                  Open queue
+                </button>
+              </>
+            }
+          />
         )}
 
         {track && relatedTracks && relatedTracks.length > 0 ? (

@@ -130,6 +130,16 @@ export function coverUrl(track: Track | null | undefined): string | null {
   return track.thumbnail ?? null
 }
 
+// hqdefault is a 4:3 canvas, so square art inside a 16:9 video keeps black
+// bars down each side. The 16:9 still (hq720) fills a square crop with the
+// artwork itself, which is what the big Now Playing card needs.
+export function heroCoverUrl(track: Track | null | undefined): string | null {
+  if (!track) return null
+  const id = videoIdOf(track)
+  if (id) return `https://i.ytimg.com/vi/${id}/hq720.jpg`
+  return track.thumbnail ?? null
+}
+
 export async function searchTracks(q: string, source: 'music' | 'video'): Promise<Track[]> {
   const data = await request<{ results: Track[] }>(
     `/api/search?q=${encodeURIComponent(q)}&source=${source}`

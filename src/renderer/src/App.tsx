@@ -133,7 +133,7 @@ type View =
 
 type Theme = 'dark' | 'light' | 'system'
 
-const SCALES = [90, 100, 110, 125]
+const SCALES = [80, 90, 100, 110, 125]
 
 type Font =
   | 'native'

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar'
 import {
   Bell,
@@ -103,15 +103,49 @@ export function ProfileMenu({
     .slice(0, 2)
     .toUpperCase()
 
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState<CSSProperties | undefined>(undefined)
+
+  // Anchor the menu to the account card with zoom-safe viewport coordinates.
+  // Floating UI measures unzoomed rects, which drifts when the app interface
+  // scale (CSS zoom on <html>) is anything other than 100%.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(undefined)
+      return
+    }
+
+    const place = () => {
+      const trigger = rootRef.current?.querySelector('.account-card') as HTMLElement | null
+      if (!trigger) return
+      const rect = trigger.getBoundingClientRect()
+      const rawZoom = parseFloat(getComputedStyle(document.documentElement).zoom || '1')
+      const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
+      const gap = 10
+      setPosition({
+        '--menu-left': `${rect.right / zoom + gap}px`,
+        '--menu-bottom': `${(window.innerHeight - rect.bottom) / zoom}px`
+      } as CSSProperties)
+    }
+
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent
-        className="w-60 p-1.5"
-        align="end"
-        side="right"
-        sideOffset={10}
-      >
+    <div ref={rootRef} className="account-menu-root">
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger render={trigger} />
+        <DropdownMenuContent
+          className="w-60 p-1.5"
+          align="end"
+          side="right"
+          sideOffset={10}
+          positionerClassName="account-menu-fixed"
+          positionerStyle={position}
+        >
         <DropdownMenuGroup>
           <div className="flex items-center gap-2.5 px-2 py-1.5">
             <div className="relative">
@@ -190,7 +224,8 @@ export function ProfileMenu({
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+    </div>
   )
 }
 

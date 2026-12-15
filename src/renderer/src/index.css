@@ -5437,3 +5437,18 @@ input[type='range']:disabled::-webkit-slider-thumb {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Account menu: fixed to the right of the sign card, zoom-safe */
+.account-menu-root {
+  position: relative;
+  width: 100%;
+}
+.account-menu-fixed {
+  position: fixed !important;
+  top: auto !important;
+  left: var(--menu-left) !important;
+  bottom: var(--menu-bottom) !important;
+  right: auto !important;
+  transform: none !important;
+  z-index: 80;
+}

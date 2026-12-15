@@ -18,7 +18,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuSub,
@@ -71,8 +70,9 @@ function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props)
 }
 
 /**
- * Sign-card dropdown in the exact ReUI dropdown-menu-1 shape (label + grouped
- * items + separators) extended with the dropdown-menu-5 submenu pattern.
+ * Sign-card dropdown in the ReUI dropdown-menu-1 shape (grouped items,
+ * separators) plus the dropdown-menu-5 submenu pattern, sized to sit beside
+ * the account card instead of covering the sidebar.
  */
 export function ProfileMenu({
   user,
@@ -106,35 +106,41 @@ export function ProfileMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent className="w-80" align="start" side="top" sideOffset={6}>
+      <DropdownMenuContent
+        className="w-60 p-1.5"
+        align="end"
+        side="right"
+        sideOffset={10}
+      >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex items-center gap-4 px-4 py-2.5 font-normal">
+          <div className="flex items-center gap-2.5 px-2 py-1.5">
             <div className="relative">
-              <Avatar size="lg">
+              <Avatar className="size-9">
                 {user.avatar ? <AvatarImage src={user.avatar} alt={name} /> : null}
-                <AvatarFallback>{initials}</AvatarFallback>
+                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
               </Avatar>
               <span className="ring-card absolute right-0 bottom-0 block size-2 rounded-full bg-[#22c55e] ring-2" />
             </div>
-            <div className="flex flex-1 flex-col items-start">
-              <span className="text-foreground text-lg font-semibold">{name}</span>
-              <span className="text-muted-foreground text-base">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[13.5px] font-semibold leading-tight text-foreground">
+                {name}
+              </span>
+              <span className="truncate text-[11.5px] leading-tight text-muted-foreground">
                 {user.username ? `@${user.username}` : 'Signed in with Discord'}
               </span>
             </div>
-          </DropdownMenuLabel>
+          </div>
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
-          <DropdownMenuItem className="gap-2 px-4 py-2.5 text-base" onClick={onProfile}>
-            <CircleUserRound className="text-foreground size-5" />
+          <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onProfile}>
+            <CircleUserRound className="size-4 text-foreground" />
             <span>Profile</span>
           </DropdownMenuItem>
-          <DropdownMenuItem className="gap-2 px-4 py-2.5 text-base" onClick={onNowPlaying}>
-            <Radio className="text-foreground size-5" />
+          <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onNowPlaying}>
+            <Radio className="size-4 text-foreground" />
             <span>Now Playing</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -142,29 +148,28 @@ export function ProfileMenu({
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel>App</DropdownMenuLabel>
-          <DropdownMenuItem className="gap-2 px-4 py-2.5 text-base" onClick={onSettings}>
-            <Settings className="text-foreground size-5" />
+          <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onSettings}>
+            <Settings className="size-4 text-foreground" />
             <span>Settings</span>
           </DropdownMenuItem>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="gap-2 px-4 py-2.5 text-base">
-              <MoreHorizontal className="text-foreground size-5" />
+            <DropdownMenuSubTrigger className="gap-2 px-2.5 py-2 text-[13px]">
+              <MoreHorizontal className="size-4 text-foreground" />
               <span>More</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>
-              <DropdownMenuSubContent className="w-48">
-                <DropdownMenuItem className="gap-2 px-3 py-2 text-sm" onClick={onNotifications}>
-                  <Bell className="text-foreground size-4" />
+              <DropdownMenuSubContent className="w-48 p-1.5" sideOffset={8}>
+                <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onNotifications}>
+                  <Bell className="size-4 text-foreground" />
                   <span>Notification centre</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2 px-3 py-2 text-sm" onClick={onUpdate}>
-                  <RefreshCw className="text-foreground size-4" />
+                <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onUpdate}>
+                  <RefreshCw className="size-4 text-foreground" />
                   <span>Update Shen</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="gap-2 px-3 py-2 text-sm" onClick={onSupport}>
-                  <LifeBuoy className="text-foreground size-4" />
+                <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onSupport}>
+                  <LifeBuoy className="size-4 text-foreground" />
                   <span>Support</span>
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
@@ -177,10 +182,10 @@ export function ProfileMenu({
         <DropdownMenuGroup>
           <DropdownMenuItem
             variant="destructive"
-            className="gap-2 px-4 py-2.5 text-base"
+            className="gap-2 px-2.5 py-2 text-[13px]"
             onClick={onSignOut}
           >
-            <LogOut className="size-5" />
+            <LogOut className="size-4" />
             <span>Sign out</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>

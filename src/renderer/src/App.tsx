@@ -126,6 +126,7 @@ import { ImportDialog } from './components/ui/import-dialog'
 import { ProfileMenu } from './components/ui/profile-menu'
 import { UpdateDialog } from './components/ui/update-dialog'
 import { ElasticSlider } from './components/ui/elastic-slider'
+import { BentoGridShowcase } from './components/ui/bento-grid'
 
 type View =
   | 'home'
@@ -137,7 +138,6 @@ type View =
   | 'favorites'
   | 'status'
   | 'about'
-  | 'support'
   | 'settings'
 
 type Theme = 'dark' | 'light' | 'system'
@@ -198,8 +198,7 @@ const NAV: { id: View; label: string; icon: ReactNode }[] = [
   { id: 'playlists', label: 'Playlists', icon: <Disc3 size={15} /> },
   { id: 'favorites', label: 'Favorites', icon: <Heart size={15} /> },
   { id: 'status', label: 'Status', icon: <Activity size={15} /> },
-  { id: 'about', label: 'About', icon: <Info size={15} /> },
-  { id: 'support', label: 'Support', icon: <LifeBuoy size={15} /> }
+  { id: 'about', label: 'About', icon: <Info size={15} /> }
 ]
 
 const TITLES: Record<View, string> = {
@@ -212,7 +211,6 @@ const TITLES: Record<View, string> = {
   favorites: 'Favorites',
   status: 'Status',
   about: 'About',
-  support: 'Support',
   settings: 'Settings'
 }
 
@@ -1102,12 +1100,6 @@ export default function App() {
   }
   const menuActions: MenuAction[] = [
     {
-      id: 'find',
-      label: 'Find music',
-      icon: <SearchIcon size={15} />,
-      run: () => openView('search')
-    },
-    {
       id: 'notifications',
       label: notifications.length
         ? `Notifications (${notifications.length})`
@@ -1134,36 +1126,11 @@ export default function App() {
       run: () => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')
     },
     {
-      id: 'updates',
-      label: 'Update Shen',
-      icon: <RefreshCw size={15} />,
-      run: () => {
-        setUpdateOpen(true)
-        void window.shen?.checkForUpdates()
-      }
-    },
-    {
       id: 'settings',
       label: 'Settings',
       icon: <SettingsIcon size={15} />,
       run: () => openView('settings')
-    },
-    {
-      id: 'sidebar',
-      label: sidebarOpen ? 'Hide sidebar' : 'Show sidebar',
-      icon: sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />,
-      run: () => setSidebarOpen((open) => !open)
-    },
-    ...(user
-      ? [
-          {
-            id: 'signout',
-            label: 'Sign out',
-            icon: <LogOut size={15} />,
-            run: () => void signOut()
-          }
-        ]
-      : [])
+    }
   ]
   const visibleActions = menuActions
 
@@ -1377,7 +1344,7 @@ export default function App() {
                   void window.shen?.checkForUpdates()
                 }}
                 onNotifications={() => setNotificationsOpen(true)}
-                onSupport={() => openView('support')}
+                onSupport={() => openView('about')}
                 onSignOut={signOut}
                 trigger={
                   <button className="account-card" title="Account menu">
@@ -1940,224 +1907,222 @@ export default function App() {
           ) : null}
 
           {view === 'about' ? (
-            <div className="about">
-              <div className="about-card">
-                <img className="about-logo" src={appIcon} alt="Shen logo" />
-                <div className="about-copy">
-                  <h2>Shen</h2>
-                  <p>
-                    A desktop music companion for the Shen Discord bot. Search, queue, and
-                    listen together with your server.
-                  </p>
-                  <div className="about-tags">
-                    <span className="about-tag">
-                      <Monitor size={11} /> Desktop
-                    </span>
-                    <span className="about-tag">
-                      <DiscordIcon width={10} height={10} /> Discord bot
-                    </span>
-                    <span className="about-tag">
-                      <RefreshCw size={11} /> Auto-updates
-                    </span>
+            <div className="about about-bento">
+              <BentoGridShowcase
+                integration={
+                  <div className="bento-card bento-card--brand">
+                    <div className="bento-brand-head">
+                      <img src={appIcon} alt="Shen logo" />
+                      <div>
+                        <h2>Shen</h2>
+                        <span className="pill">v{appVersion}</span>
+                      </div>
+                    </div>
+                    <p className="bento-desc">
+                      A desktop music companion for the Shen Discord bot. Search, queue, and
+                      listen together with your server.
+                    </p>
+                    <div className="about-tags">
+                      <span className="about-tag">
+                        <Monitor size={11} /> Desktop
+                      </span>
+                      <span className="about-tag">
+                        <DiscordIcon width={10} height={10} /> Discord bot
+                      </span>
+                      <span className="about-tag">
+                        <RefreshCw size={11} /> Auto-updates
+                      </span>
+                    </div>
+                    <div className="about-made">
+                      <div>
+                        <div className="about-label">Made for</div>
+                        <div className="about-author">the Shen community</div>
+                      </div>
+                      <span className="about-badge">
+                        <ShieldCheck size={12} /> Private by design
+                      </span>
+                    </div>
+                    <div className="bento-brand-foot">
+                      <span>Thanks for listening.</span>
+                      <span>{new Date().getFullYear()}</span>
+                    </div>
                   </div>
-                </div>
-                <span className="pill">v{appVersion}</span>
-              </div>
-
-              <div className="about-grid">
-                <section className="about-panel">
-                  <h3>What you can do</h3>
-                  <div className="about-row">
-                    <span className="about-row-icon">
-                      <SearchIcon size={14} />
-                    </span>
-                    <span className="about-row-copy">
-                      <span className="about-row-name">Search anything</span>
-                      <span className="about-row-sub">Music and videos from one place</span>
-                    </span>
+                }
+                trackers={
+                  <div className="bento-card">
+                    <h3 className="bento-title">What you can do</h3>
+                    <div className="about-row">
+                      <span className="about-row-icon">
+                        <SearchIcon size={14} />
+                      </span>
+                      <span className="about-row-copy">
+                        <span className="about-row-name">Search anything</span>
+                        <span className="about-row-sub">Music and videos from one place</span>
+                      </span>
+                    </div>
+                    <div className="about-row">
+                      <span className="about-row-icon">
+                        <ListMusic size={14} />
+                      </span>
+                      <span className="about-row-copy">
+                        <span className="about-row-name">Share a queue</span>
+                        <span className="about-row-sub">Everyone sees the same line-up</span>
+                      </span>
+                    </div>
+                    <div className="about-row">
+                      <span className="about-row-icon">
+                        <Heart size={14} />
+                      </span>
+                      <span className="about-row-copy">
+                        <span className="about-row-name">Keep your library</span>
+                        <span className="about-row-sub">Favorites and playlists that follow you</span>
+                      </span>
+                    </div>
                   </div>
-                  <div className="about-row">
-                    <span className="about-row-icon">
-                      <ListMusic size={14} />
-                    </span>
-                    <span className="about-row-copy">
-                      <span className="about-row-name">Share a queue</span>
-                      <span className="about-row-sub">Everyone sees the same line-up</span>
-                    </span>
-                  </div>
-                  <div className="about-row">
-                    <span className="about-row-icon">
-                      <Heart size={14} />
-                    </span>
-                    <span className="about-row-copy">
-                      <span className="about-row-name">Keep your library</span>
-                      <span className="about-row-sub">Favorites and playlists that follow you</span>
-                    </span>
-                  </div>
-                </section>
-
-                <section className="about-panel">
-                  <h3>Shen on Discord</h3>
-                  <div className="about-row">
-                    <span className="about-row-icon">
-                      <Radio size={14} />
-                    </span>
-                    <span className="about-row-copy">
-                      <span className="about-row-name">Play in voice</span>
-                      <span className="about-row-sub">Send tracks straight to your server</span>
-                    </span>
-                  </div>
-                  <div className="about-row">
-                    <span className="about-row-icon">
-                      <SkipForward size={14} />
-                    </span>
-                    <span className="about-row-copy">
-                      <span className="about-row-name">Control from here</span>
-                      <span className="about-row-sub">Skip, pause, and stop remotely</span>
-                    </span>
-                  </div>
-                  <div className="about-row">
-                    <span className="about-row-icon">
-                      <Clock3 size={14} />
-                    </span>
-                    <span className="about-row-copy">
-                      <span className="about-row-name">Stay in sync</span>
-                      <span className="about-row-sub">What's playing, live in both places</span>
-                    </span>
-                  </div>
-                </section>
-              </div>
-
-              <div className="about-made">
-                <div>
-                  <div className="about-label">Made for</div>
-                  <div className="about-author">the Shen community</div>
-                </div>
-                <span className="about-badge">
-                  <ShieldCheck size={12} /> Private by design
-                </span>
-              </div>
-
-              <div className="about-foot">
-                <span className="muted">Thanks for listening.</span>
-                <span className="muted">{new Date().getFullYear()}</span>
-              </div>
-            </div>
-          ) : null}
-
-          {view === 'support' ? (
-            <div className="support">
-              <div className="about-card">
-                <img className="about-logo" src={appIcon} alt="Shen logo" />
-                <div className="about-copy">
-                  <h2>Support</h2>
-                  <p>Get help, report issues, and keep Shen up to date.</p>
-                  <div className="about-tags">
-                    <span className="about-tag">
-                      <RefreshCw size={11} /> Auto-updates
-                    </span>
-                    <span className="about-tag">
-                      <Bug size={11} /> Bug reports
-                    </span>
-                    <span className="about-tag">
-                      <Lightbulb size={11} /> Feature ideas
-                    </span>
-                  </div>
-                </div>
-                <span className="pill">v{appVersion}</span>
-              </div>
-
-              <div className="support-card">
-                <div className="support-head">
-                  <span className="with-icon">
-                    <RefreshCw size={13} /> Updates
-                  </span>
-                  <span className="pill">v{appVersion}</span>
-                </div>
-                <div className="support-row">
-                  <div className="support-copy">
-                    <div className="setting-name">{updateInfo.title}</div>
-                    <div className="setting-desc">{updateInfo.body}</div>
-                  </div>
-                  {update.state === 'downloaded' ? (
-                    <Button size="sm" onClick={() => void window.shen?.installUpdate()}>
-                      Restart & install
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={
-                        !window.shen ||
-                        update.state === 'checking' ||
-                        update.state === 'downloading' ||
-                        update.state === 'dev'
-                      }
-                      onClick={() => void window.shen?.checkForUpdates()}
-                    >
-                      {update.state === 'checking' || update.state === 'downloading' ? (
-                        <Ring className="row-loader" />
+                }
+                statistic={
+                  <div className="bento-card">
+                    <div className="support-head">
+                      <span className="with-icon">
+                        <RefreshCw size={13} /> Updates
+                      </span>
+                      <span className="pill">v{appVersion}</span>
+                    </div>
+                    <div className="support-row">
+                      <div className="support-copy">
+                        <div className="setting-name">{updateInfo.title}</div>
+                        <div className="setting-desc">{updateInfo.body}</div>
+                      </div>
+                      {update.state === 'downloaded' ? (
+                        <Button size="sm" onClick={() => void window.shen?.installUpdate()}>
+                          Restart &amp; install
+                        </Button>
                       ) : (
-                        <RefreshCw size={12} />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={
+                            !window.shen ||
+                            update.state === 'checking' ||
+                            update.state === 'downloading' ||
+                            update.state === 'dev'
+                          }
+                          onClick={() => void window.shen?.checkForUpdates()}
+                        >
+                          {update.state === 'checking' || update.state === 'downloading' ? (
+                            <Ring className="row-loader" />
+                          ) : (
+                            <RefreshCw size={12} />
+                          )}
+                          Check for updates
+                        </Button>
                       )}
-                      Check for updates
-                    </Button>
-                  )}
-                </div>
-                {update.state === 'downloading' ? (
-                  <div className="update-progress">
-                    <span style={{ width: `${update.percent ?? 0}%` }} />
+                    </div>
+                    {update.state === 'downloading' ? (
+                      <div className="update-progress">
+                        <span style={{ width: `${update.percent ?? 0}%` }} />
+                      </div>
+                    ) : null}
+                    <div className={`support-note${update.state === 'error' ? ' error' : ''}`}>
+                      {update.state === 'error'
+                        ? updateInfo.body
+                        : 'Updates install automatically when Shen restarts.'}
+                    </div>
                   </div>
-                ) : null}
-                <div className={`support-note${update.state === 'error' ? ' error' : ''}`}>
-                  {update.state === 'error'
-                    ? updateInfo.body
-                    : 'Updates install automatically when Shen restarts.'}
-                </div>
-              </div>
-
-              <div className="support-grid">
-                <button
-                  type="button"
-                  className="support-card support-link"
-                  onClick={() => openFeedback('bug')}
-                >
-                  <div className="support-link-head">
-                    <span className="support-icon">
-                      <Bug size={16} />
-                    </span>
-                    <span className="support-copy">
-                      <span className="setting-name">Report a bug</span>
-                    </span>
-                    <ArrowUpRight size={14} className="support-arrow" />
+                }
+                focus={
+                  <div className="bento-card">
+                    <h3 className="bento-title">Shen on Discord</h3>
+                    <div className="about-row">
+                      <span className="about-row-icon">
+                        <Radio size={14} />
+                      </span>
+                      <span className="about-row-copy">
+                        <span className="about-row-name">Play in voice</span>
+                        <span className="about-row-sub">Send tracks straight to your server</span>
+                      </span>
+                    </div>
+                    <div className="about-row">
+                      <span className="about-row-icon">
+                        <SkipForward size={14} />
+                      </span>
+                      <span className="about-row-copy">
+                        <span className="about-row-name">Control from here</span>
+                        <span className="about-row-sub">Skip, pause, and stop remotely</span>
+                      </span>
+                    </div>
+                    <div className="about-row">
+                      <span className="about-row-icon">
+                        <Clock3 size={14} />
+                      </span>
+                      <span className="about-row-copy">
+                        <span className="about-row-name">Stay in sync</span>
+                        <span className="about-row-sub">What's playing, live in both places</span>
+                      </span>
+                    </div>
                   </div>
-                  <span className="support-desc">
-                    Something broken? Tell us what happened and we’ll look into it.
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="support-card support-link"
-                  onClick={() => openFeedback('feature')}
-                >
-                  <div className="support-link-head">
-                    <span className="support-icon">
-                      <Lightbulb size={16} />
-                    </span>
-                    <span className="support-copy">
-                      <span className="setting-name">Request a feature</span>
-                    </span>
-                    <ArrowUpRight size={14} className="support-arrow" />
+                }
+                productivity={
+                  <div className="bento-card">
+                    <h3 className="bento-title">Support</h3>
+                    <button
+                      type="button"
+                      className="bento-link"
+                      onClick={() => openFeedback('bug')}
+                    >
+                      <span className="bento-link-icon">
+                        <Bug size={15} />
+                      </span>
+                      <span className="bento-link-copy">
+                        <strong>Report a bug</strong>
+                        <span>Something broken? Tell us what happened.</span>
+                      </span>
+                      <ArrowUpRight size={13} className="support-arrow" />
+                    </button>
+                    <button
+                      type="button"
+                      className="bento-link"
+                      onClick={() => openFeedback('feature')}
+                    >
+                      <span className="bento-link-icon">
+                        <Lightbulb size={15} />
+                      </span>
+                      <span className="bento-link-copy">
+                        <strong>Request a feature</strong>
+                        <span>Tell us what would make Shen better.</span>
+                      </span>
+                      <ArrowUpRight size={13} className="support-arrow" />
+                    </button>
                   </div>
-                  <span className="support-desc">
-                    Tell us what would make Shen better.
-                  </span>
-                </button>
-              </div>
-
-              <div className="support-foot">
-                Feedback goes to the Shen team. Updates install automatically when Shen restarts.
-              </div>
+                }
+                shortcuts={
+                  <div className="bento-card">
+                    <h3 className="bento-title">Your library at a glance</h3>
+                    <div className="bento-stats">
+                      <div className="bento-stat">
+                        <strong>{library.length}</strong>
+                        <span>Library tracks</span>
+                      </div>
+                      <div className="bento-stat">
+                        <strong>{favorites.length}</strong>
+                        <span>Favorites</span>
+                      </div>
+                      <div className="bento-stat">
+                        <strong>{playlists.length}</strong>
+                        <span>Playlists</span>
+                      </div>
+                      <div className="bento-stat">
+                        <strong>{status?.history?.length ?? 0}</strong>
+                        <span>History</span>
+                      </div>
+                    </div>
+                    <p className="bento-desc">
+                      Feedback goes to the Shen team. Updates install automatically when Shen
+                      restarts.
+                    </p>
+                  </div>
+                }
+              />
             </div>
           ) : null}
 
@@ -2676,10 +2641,10 @@ export default function App() {
                 className="btn primary"
                 onClick={() => {
                   setNotificationsOpen(false)
-                  openView('support')
+                  openView('about')
                 }}
               >
-                <LifeBuoy size={13} /> Open Support
+                <LifeBuoy size={13} /> About &amp; support
               </button>
             </div>
           </div>

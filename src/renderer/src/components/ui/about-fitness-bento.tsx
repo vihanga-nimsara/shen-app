@@ -113,14 +113,14 @@ export function AboutFitnessBento({
     'bg-[#161616] border border-white/[0.06] text-[#D4D4D4] hover:border-white/[0.14]'
 
   return (
-    <div className="w-full flex justify-center py-1">
+    <div className="w-full flex justify-center py-1 px-1 sm:px-0">
       <div className="w-full max-w-[730px] flex flex-col gap-[12px]">
         {/* Top Hero Bento Card */}
         <section
           aria-label="About Shen"
-          className={`relative w-full min-h-[276px] rounded-[16px] overflow-hidden flex flex-col md:flex-row items-center justify-between ${cardSurface}`}
+          className={`relative w-full min-h-0 md:min-h-[276px] rounded-[16px] overflow-hidden flex flex-col md:flex-row items-center justify-between ${cardSurface}`}
         >
-          <div className="w-full md:w-[430px] px-7 py-8 md:py-0 md:pl-[40px] md:pr-[20px] flex flex-col items-center md:items-start text-center md:text-left z-10">
+          <div className="w-full md:w-[54%] px-5 py-7 sm:px-7 md:py-0 md:pl-[40px] md:pr-[20px] flex flex-col items-center md:items-start text-center md:text-left z-10">
             <h2 className={`text-[25px] font-bold leading-[1.16] tracking-[-0.025em] ${headingColor}`}>
               A desktop music companion
               <br />
@@ -178,7 +178,7 @@ export function AboutFitnessBento({
 
           {/* Right Embedded Metrics Chart Card */}
           <div
-            className="relative w-full md:w-[300px] h-[244px] md:mt-[32px] self-end rounded-tl-[16px] overflow-hidden shrink-0"
+            className="relative w-full md:w-[42%] max-w-[300px] h-[220px] md:h-[244px] mt-0 md:mt-[32px] self-end rounded-t-[16px] md:rounded-tl-[16px] md:rounded-tr-none overflow-hidden shrink-0"
             style={{
               background: 'linear-gradient(180deg, #212121 0%, #181818 62%, #121212 96%)'
             }}
@@ -192,11 +192,11 @@ export function AboutFitnessBento({
               }}
             />
 
-            <div className="flex items-center justify-between pl-[24px] pr-0 pt-[22px]">
+            <div className="flex items-center justify-between pl-[24px] pr-[18px] pt-[22px]">
               <span className="text-[28px] font-bold leading-none tracking-[-0.03em] tabular-nums text-white">
                 v{appVersion}
               </span>
-              <div className="flex items-center gap-[8px] -mr-[10px]">
+              <div className="flex items-center gap-[8px]">
                 <span
                   className={`inline-flex items-center rounded-full px-[12px] py-[6px] text-[8.5px] font-bold tracking-[0.08em] ${pillSurface}`}
                 >
@@ -251,10 +251,10 @@ export function AboutFitnessBento({
         </section>
 
         {/* Bottom Two-Column Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-[365px_353px] gap-[12px]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[12px]">
           <section
             aria-label="Your library"
-            className={`w-full h-[406px] rounded-[16px] px-[33px] pt-[36px] pb-[36px] flex flex-col items-center ${cardSurface}`}
+            className={`w-full h-auto md:h-[406px] rounded-[16px] px-5 sm:px-[33px] pt-6 sm:pt-[36px] pb-6 sm:pb-[36px] flex flex-col items-center ${cardSurface}`}
           >
             <h2 className={`text-[24px] font-bold leading-[1.2] tracking-[-0.025em] text-center ${headingColor}`}>
               Your library at a glance
@@ -265,7 +265,7 @@ export function AboutFitnessBento({
               Everything you save stays with you on this device.
             </p>
 
-            <div className="mt-[24px] w-full max-w-[298px] h-[244px] rounded-[16px] border border-white/[0.05] px-[24px] pt-[22px] pb-[20px] flex flex-col justify-between"
+            <div className="mt-[20px] sm:mt-[24px] w-full max-w-[320px] md:max-w-[298px] h-[244px] rounded-[16px] border border-white/[0.05] px-4 sm:px-[24px] pt-[22px] pb-[20px] flex flex-col justify-between"
               style={{ background: 'linear-gradient(180deg, #232323 0%, #1B1B1B 100%)' }}
             >
               <div className="flex items-center justify-between">
@@ -310,7 +310,7 @@ export function AboutFitnessBento({
             {/* Shen on Discord with rings + badges */}
             <section
               aria-label="Shen on Discord"
-              className={`w-full h-[200px] rounded-[16px] flex flex-col items-center pt-[20px] relative overflow-hidden ${cardSurface}`}
+              className={`w-full min-h-[200px] rounded-[16px] flex flex-col items-center pt-[20px] pb-3 relative overflow-hidden ${cardSurface}`}
             >
               <h2 className={`text-[22px] font-bold leading-[1.2] tracking-[-0.025em] text-center ${headingColor}`}>
                 Shen on Discord
@@ -344,7 +344,7 @@ export function AboutFitnessBento({
             {/* Always something new */}
             <section
               aria-label="Always something new"
-              className={`relative w-full h-[91px] rounded-[16px] flex items-center justify-center px-6 ${cardSurface}`}
+              className={`relative w-full min-h-[91px] py-4 rounded-[16px] flex items-center justify-center px-6 ${cardSurface}`}
             >
               <SparkleIcon className="absolute top-[13px] left-[22px] w-[22px] h-[28px]" />
               <h2 className={`text-[22px] font-bold leading-[1.2] tracking-[-0.025em] text-center ${headingColor}`}>
@@ -356,7 +356,7 @@ export function AboutFitnessBento({
             {/* Support buttons */}
             <section
               aria-label="Support"
-              className={`w-full h-[91px] rounded-[16px] px-[18px] flex items-center justify-between gap-[10px] ${cardSurface}`}
+              className={`w-full min-h-[91px] rounded-[16px] px-[18px] py-3 flex items-center justify-between gap-[10px] ${cardSurface}`}
             >
               <h2 className={`text-[15px] font-bold leading-[1.2] tracking-[-0.01em] text-left ${headingColor}`}>
                 Need

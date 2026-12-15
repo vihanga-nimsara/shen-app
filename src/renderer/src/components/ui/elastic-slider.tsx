@@ -31,11 +31,11 @@ export function ElasticSlider({
       style={{}}
       valuePosition="bubble"
       thumb
-      thickness={4}
-      activeThickness={9}
+      thickness={5}
+      activeThickness={10}
       radius={999}
-      maxStretch={42}
-      bounce={0.5}
+      maxStretch={48}
+      bounce={0.55}
       leftIcon={null as unknown as undefined}
       rightIcon={null as unknown as undefined}
       disabled={disabled}

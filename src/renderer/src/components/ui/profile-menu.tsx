@@ -50,6 +50,7 @@ export function ProfileMenu({
     trigger,
     {
       onClick: () => setOpen((value) => !value),
+      className: `${(trigger.props as { className?: string }).className ?? ''}${open ? ' is-open' : ''}`,
       'aria-haspopup': 'menu',
       'aria-expanded': open
     } as Partial<typeof trigger.props>

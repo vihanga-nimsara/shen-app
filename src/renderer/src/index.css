@@ -1986,8 +1986,9 @@ p {
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
+  width: min(860px, calc(100% - 16px));
   min-height: 64px;
-  margin: 0 8px 8px;
+  margin: 0 auto 8px;
   padding: 8px 12px;
   border-radius: 5px;
   background: var(--bg-raised);
@@ -3831,13 +3832,12 @@ input[type='range']:disabled::-webkit-slider-thumb {
   padding: 4px 6px;
   border-radius: 5px;
   background: transparent;
-  transition: background 160ms ease, transform 160ms ease;
+  transition: background 160ms ease;
   cursor: pointer;
 }
 
 .now-related-row:hover {
   background: var(--surface-2);
-  transform: translateX(2px);
 }
 
 .now-related-row img,
@@ -5633,4 +5633,76 @@ input[type='range']:disabled::-webkit-slider-thumb {
   padding-top: 2px;
   font-size: 11.5px;
   color: var(--text-weaker);
+}
+
+.account-card.is-open {
+  box-shadow: inset 0 0 0 0.5px var(--ring-strong);
+}
+.reui-menu[data-placement="right-end"]::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  bottom: 16px;
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--bg-raised);
+  box-shadow: -0.5px 0.5px 0 var(--ring-base);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* Sonner top-center notifications */
+[data-sonner-toaster] {
+  font-family: var(--font-ui) !important;
+}
+.shen-toast [data-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.shen-toast-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 320px;
+  max-width: 100%;
+  padding: 13px 14px;
+  border-radius: 5px;
+  background: var(--bg-raised);
+  color: var(--text-base);
+  box-shadow: inset 0 0 0 0.5px var(--ring-base), var(--elevation-floating);
+}
+.shen-toast-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shen-toast-progress-title {
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.shen-toast-progress-value {
+  font-size: 11px;
+  color: var(--text-weaker);
+  font-variant-numeric: tabular-nums;
+}
+.shen-toast-progress-desc {
+  font-size: 11.5px;
+  color: var(--text-weaker);
+}
+.shen-toast-progress-track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--overlay-hover);
+}
+.shen-toast-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-base);
+  transition: width 0.25s var(--ease);
 }

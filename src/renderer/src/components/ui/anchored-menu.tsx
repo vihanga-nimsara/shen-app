@@ -40,12 +40,16 @@ export function AnchoredMenu({
       const anchor = (anchorSelector ? root.querySelector(anchorSelector) : root) as HTMLElement | null
       if (!anchor) return
       const rect = anchor.getBoundingClientRect()
-      const rawZoom = parseFloat(getComputedStyle(document.documentElement).zoom || '1')
+      const rawZoom = parseFloat(
+        document.documentElement.style.zoom ||
+          getComputedStyle(document.documentElement).zoom ||
+          '1'
+      )
       const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
       if (placement === 'right-end') {
         setStyle({
           position: 'fixed',
-          left: `${rect.right / zoom + 10}px`,
+          left: `${rect.right / zoom + 6}px`,
           bottom: `${(window.innerHeight - rect.bottom) / zoom}px`
         })
       } else {
@@ -90,6 +94,7 @@ export function AnchoredMenu({
       className={`reui-menu${className ? ` ${className}` : ''}`}
       role="menu"
       aria-label={label}
+      data-placement={placement}
       style={style}
     >
       {children}

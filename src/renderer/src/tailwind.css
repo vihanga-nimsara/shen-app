@@ -10,4 +10,51 @@
 
 @theme {
   --spacing: 0.25rem;
+
+  /* App tokens exposed to registry components so their exact class names work
+     without inventing a second visual language. */
+  --color-background: var(--bg-base);
+  --color-foreground: var(--text-base);
+  --color-card: var(--bg-raised);
+  --color-card-foreground: var(--text-base);
+  --color-popover: var(--bg-raised);
+  --color-popover-foreground: var(--text-base);
+  --color-primary: var(--text-base);
+  --color-primary-foreground: var(--bg-deep);
+  --color-secondary: var(--bg-layer-01);
+  --color-secondary-foreground: var(--text-base);
+  --color-muted: var(--bg-layer-01);
+  --color-muted-foreground: var(--text-weaker);
+  --color-accent: var(--bg-layer-02);
+  --color-accent-foreground: var(--text-base);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--ring-base);
+  --color-input: var(--ring-base);
+  --color-ring: var(--ring-strong);
+  --color-info: #58a6ff;
+  --color-info-foreground: #9ccbff;
+  --color-success: #3ac06a;
+  --color-success-foreground: #7ee2a8;
+  --color-warning: #e6a23c;
+  --color-warning-foreground: #ffc978;
+  --color-focus: #8b5cf6;
+  --color-focus-foreground: #d8c9ff;
+  --color-invert: #fafafa;
+  --color-invert-foreground: #161616;
+
+  --radius-xs: 5px;
+  --radius-sm: 5px;
+  --radius-md: 5px;
+  --radius-lg: 5px;
+  --radius-xl: 5px;
+  --radius-2xl: 5px;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
 }

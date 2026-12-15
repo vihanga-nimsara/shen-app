@@ -338,6 +338,23 @@ function setupUpdateIpc() {
   ipcMain.handle('shen:install-update', () => {
     autoUpdater.quitAndInstall(false, true)
   })
+  // The renderer scales with CSS zoom, which shrinks the app's titlebar. Match
+  // the native window-control overlay to it so the close/minimise glyphs do not
+  // look oversized at 80% and 90%.
+  ipcMain.handle('shen:titlebar-overlay', (_event, height: number) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    if (process.platform !== 'win32') return
+    const next = Math.max(24, Math.min(48, Math.round(Number(height) || 36)))
+    try {
+      mainWindow.setTitleBarOverlay({
+        color: '#00000000',
+        symbolColor: '#9a9a9a',
+        height: next
+      })
+    } catch {
+      // Older Electron builds ignore overlay resizing; the default stays.
+    }
+  })
 }
 
 function setupAutoUpdates() {

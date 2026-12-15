@@ -29,8 +29,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  ArrowUp,
-  ArrowDown,
   Music2,
   Film,
   SearchX,
@@ -48,17 +46,15 @@ import {
   Moon,
   CircleUserRound,
   Monitor,
-  Laptop,
-  Terminal,
   Cpu,
   MemoryStick,
   ArrowDownToLine,
   ArrowUpFromLine,
-  AppWindow,
-  Boxes,
-  GitBranch,
-  Download,
-  Globe
+  Bell,
+  Check,
+  Copy,
+  GripVertical,
+  Sparkles
 } from 'lucide-react'
 import {
   audioUrl,
@@ -96,7 +92,8 @@ import {
   type Track,
   type Playlist,
   type Status,
-  type User
+  type User,
+  type AddUrlResult
 } from './api'
 import { getNorthflankLive, type NfLive, type NfMetric } from './nf'
 import appIcon from '../../../build/icon.png'
@@ -119,6 +116,16 @@ import { StackedEmptyState } from './components/ui/stacked-empty-state'
 import { NotificationList, type AppNotification } from './components/ui/notification-list'
 import { SettingDropdown } from './components/ui/setting-dropdown'
 import { GlassIconReveal } from './components/ui/glass-reveal-21st'
+import { HalftoneFlow } from './components/halftone-flow'
+import { Toaster, toast, updateToast } from './components/ui/toast'
+import { TrackHoverCard } from './components/ui/hover-card'
+import { SourceStack } from './components/ui/source-stack'
+import { ContextMeter } from './components/ui/context-meter'
+import { DiscordGate } from './components/ui/discord-gate'
+import { ImportDialog } from './components/ui/import-dialog'
+import { ProfileMenu } from './components/ui/profile-menu'
+import { UpdateDialog } from './components/ui/update-dialog'
+import { ElasticSlider } from './components/ui/elastic-slider'
 
 type View =
   | 'home'
@@ -175,6 +182,13 @@ const FONT_LABEL: Record<Font, string> = {
 const SPIKE_SLOTS = 44
 const CONN_SLOTS = 80
 
+const UPDATE_NOTES = [
+  'Drag queue and pending rows into any order with the new grip handle.',
+  'Pick Soft Aurora or Halftone Flow for Now Playing; Halftone Flow also runs behind the account card.',
+  'A proper update window with what’s new and a progress accordion.',
+  'A working notification centre, larger search results and a command menu without repeated links.'
+]
+
 const NAV: { id: View; label: string; icon: ReactNode }[] = [
   { id: 'home', label: 'Home', icon: <House size={15} /> },
   { id: 'search', label: 'Search', icon: <SearchIcon size={15} /> },
@@ -222,6 +236,16 @@ export default function App() {
   const [newPlaylist, setNewPlaylist] = useState('')
   const [playlistUrl, setPlaylistUrl] = useState('')
   const [playlistImportName, setPlaylistImportName] = useState('')
+  const [importSummary, setImportSummary] = useState<{
+    mode: 'queue' | 'save'
+    name?: string
+    result: AddUrlResult
+    createdId?: string
+  } | null>(null)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [background, setBackground] = useState<'aurora' | 'halftone'>(() =>
+    localStorage.getItem('shen-background') === 'halftone' ? 'halftone' : 'aurora'
+  )
 
   const [status, setStatus] = useState<Status | null>(() =>
     import.meta.env.DEV ? devStatus() : null
@@ -240,9 +264,13 @@ export default function App() {
   const [nfError, setNfError] = useState('')
   const [nfLoading, setNfLoading] = useState(false)
   const [discordPending, setDiscordPending] = useState<string | null>(null)
+  const [gateTrack, setGateTrack] = useState<Track | null>(null)
+  const [gateSession, setGateSession] = useState(false)
   const [pingSamples, setPingSamples] = useState<{ at: number; ms: number }[]>([])
   const [dismissedAlert, setDismissedAlert] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus>({ state: 'idle' })
+  const [updateOpen, setUpdateOpen] = useState(false)
+  const [updateSeen, setUpdateSeen] = useState<string | null>(null)
   const [appVersion, setAppVersion] = useState(__APP_VERSION__)
   const [feedbackKind, setFeedbackKind] = useState<FeedbackKind | null>(null)
   const [feedbackTitle, setFeedbackTitle] = useState('')
@@ -271,25 +299,6 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('shen-sidebar') !== 'closed')
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuIndex, setMenuIndex] = useState(0)
-  const [accountMenu, setAccountMenu] = useState(false)
-  const accountMenuRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!accountMenu) return
-    const close = (event: PointerEvent) => {
-      if (!accountMenuRef.current?.contains(event.target as Node)) setAccountMenu(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountMenu(false)
-    }
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [accountMenu])
-
   useEffect(() => {
     localStorage.setItem('shen-sidebar', sidebarOpen ? 'open' : 'closed')
   }, [sidebarOpen])
@@ -330,6 +339,24 @@ export default function App() {
     else document.documentElement.dataset.font = font
     localStorage.setItem('shen-font', font)
   }, [font])
+
+  useEffect(() => {
+    localStorage.setItem('shen-background', background)
+  }, [background])
+
+  // Keep the native window-control overlay in step with the interface scale.
+  useEffect(() => {
+    void window.shen?.setTitleBarOverlay?.(Math.round(36 * (scale / 100)))
+  }, [scale])
+
+  // Open the update window once per version when a build is ready.
+  const updateVersion = update.version ?? appVersion
+  useEffect(() => {
+    if (update.state !== 'available' && update.state !== 'downloaded') return
+    if (updateSeen === updateVersion) return
+    setUpdateSeen(updateVersion)
+    setUpdateOpen(true)
+  }, [update.state, updateVersion, updateSeen])
 
   // Intro: the glass reveal plays once on open, then the overlay fades away. The reveal reports
   // when it comes to rest; these timers are the safety net for a logo that never decodes.
@@ -566,19 +593,49 @@ export default function App() {
       const key = trackKey(track)
       setDiscordPending(key)
       setError('')
+      const toastId = toast({
+        tone: 'loading',
+        title: 'Starting in Discord',
+        description: track.title
+      })
       try {
         await discordPlay(track.url)
         // Discord owns playback now; drop the local track so Now Playing
         // follows the server queue instead of the last browser play.
         setCurrent(null)
         await refreshStatus()
+        updateToast(toastId, {
+          tone: 'gate',
+          title: 'Playing in Discord',
+          description: `${track.title} · Shen`,
+          duration: 5200
+        })
       } catch (err) {
+        updateToast(toastId, {
+          tone: 'error',
+          title: 'Discord did not start',
+          description: errorMessage(err),
+          duration: 6000
+        })
         setError(errorMessage(err))
       } finally {
         setDiscordPending(null)
       }
     },
     [refreshStatus]
+  )
+
+  // Gate the first Discord start behind AgentGate; choosing "This session"
+  // remembers the answer until Shen restarts.
+  const requestDiscord = useCallback(
+    (track: Track) => {
+      if (gateSession) {
+        void startDiscord(track)
+        return
+      }
+      setGateTrack(track)
+    },
+    [gateSession, startDiscord]
   )
 
   const save = useCallback(
@@ -745,16 +802,20 @@ export default function App() {
     if (!input) return
     void run(async () => {
       const result = await queueByUrl(input)
+      let createdId: string | undefined
+      let savedName: string | undefined
       if (mode === 'save') {
         const fallbackName =
           result.type === 'playlist'
             ? `YouTube playlist · ${result.tracks.length} tracks`
             : result.tracks[0]?.title ?? 'YouTube import'
-        const created = await createPlaylist(playlistImportName.trim() || fallbackName)
+        savedName = playlistImportName.trim() || fallbackName
+        const created = await createPlaylist(savedName)
         let updated = created
         for (const track of result.tracks) {
           updated = await addTrackToPlaylist(created.id, track)
         }
+        createdId = updated.id
         setPlaylists((list) => {
           const exists = list.some((p) => p.id === updated.id)
           return exists ? list.map((p) => (p.id === updated.id ? updated : p)) : [...list, updated]
@@ -762,6 +823,7 @@ export default function App() {
         setPlaylistImportName('')
       }
       setPlaylistUrl('')
+      setImportSummary({ mode, result, name: savedName, createdId })
       await refreshStatus()
     })
   }
@@ -1011,10 +1073,8 @@ export default function App() {
     return list
   })()
 
-  // The titlebar menu is a short command list, not a second copy of the
-  // sidebar. Only the seven places people jump between live here plus the
-  // app-level actions and Settings; Status, About and Support stay in the sidebar.
-  const PALETTE_VIEWS: View[] = ['home', 'search', 'now', 'queue', 'library', 'playlists', 'favorites']
+  // The titlebar menu is a command list, not a second copy of the sidebar.
+  // Everything here is a quick action the nav cannot do.
   const openView = (next: View) => {
     setView(next)
     if (next !== 'playlists') setSelectedPlaylist(null)
@@ -1025,13 +1085,48 @@ export default function App() {
     icon: ReactNode
     run: () => void
   }
+  const copyNowPlaying = async () => {
+    const track = status?.nowPlaying ?? current
+    if (!track) {
+      toast({ title: 'Nothing playing', description: 'Start a track first.' })
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(
+        `${track.title} — ${track.artist || 'Unknown artist'}\n${track.url}`
+      )
+      toast({ tone: 'success', title: 'Copied now playing', description: track.title })
+    } catch {
+      toast({ tone: 'error', title: 'Could not copy the track' })
+    }
+  }
   const menuActions: MenuAction[] = [
-    ...NAV.filter((item) => PALETTE_VIEWS.includes(item.id)).map((item) => ({
-      id: item.id,
-      label: item.label,
-      icon: item.icon,
-      run: () => openView(item.id)
-    })),
+    {
+      id: 'find',
+      label: 'Find music',
+      icon: <SearchIcon size={15} />,
+      run: () => openView('search')
+    },
+    {
+      id: 'notifications',
+      label: notifications.length
+        ? `Notifications (${notifications.length})`
+        : 'Notifications',
+      icon: <Bell size={15} />,
+      run: () => setNotificationsOpen(true)
+    },
+    {
+      id: 'copy',
+      label: 'Copy now playing',
+      icon: <Copy size={15} />,
+      run: () => void copyNowPlaying()
+    },
+    {
+      id: 'background',
+      label: `Background: ${background === 'halftone' ? 'Halftone Flow' : 'Soft Aurora'}`,
+      icon: <Sparkles size={15} />,
+      run: () => setBackground(background === 'halftone' ? 'aurora' : 'halftone')
+    },
     {
       id: 'theme',
       label: `Theme: ${theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'System'}`,
@@ -1040,11 +1135,10 @@ export default function App() {
     },
     {
       id: 'updates',
-      label: 'Check for updates',
+      label: 'Update Shen',
       icon: <RefreshCw size={15} />,
       run: () => {
-        setView('support')
-        setSelectedPlaylist(null)
+        setUpdateOpen(true)
         void window.shen?.checkForUpdates()
       }
     },
@@ -1101,7 +1195,7 @@ export default function App() {
               onFavorite={() => favorite(track)}
               onQueue={() => queue(track)}
               onSave={() => save(track)}
-              onDiscord={() => void startDiscord(track)}
+              onDiscord={() => void requestDiscord(track)}
               discordBusy={discordPending === trackKey(track)}
               onRemove={options?.onRemove ? () => options.onRemove!(track) : undefined}
               removeLabel={options?.removeLabel}
@@ -1262,108 +1356,55 @@ export default function App() {
           </div>
         ) : null}
         <div className="sidebar-footer">
-          <NotificationList items={notifications} onOpen={() => openView('support')} />
+          <NotificationList items={notifications} onOpen={() => setNotificationsOpen(true)} />
           {user ? (
-            <div className="account-wrap" ref={accountMenuRef}>
-              <button
-                className={`account-card${accountMenu ? ' open' : ''}`}
-                onClick={() => setAccountMenu((value) => !value)}
-                aria-haspopup="menu"
-                aria-expanded={accountMenu}
-                title="Account menu"
-              >
-                <span className="account-avatar-wrap">
-                  <img
-                    className="account-avatar"
-                    src={user.avatar ?? undefined}
-                    alt=""
-                    onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
-                  />
-                  <span className="account-presence" aria-hidden="true" />
-                </span>
-                <div className="account-meta">
-                  <div className="account-name">{user.global_name || user.username || 'Shen user'}</div>
-                  <div className="muted account-provider">
-                    <DiscordIcon width={9} height={9} /> Signed in
-                  </div>
-                </div>
-              </button>
-              {accountMenu ? (
-                <div className="account-menu" role="menu">
-                  <div className="account-menu-head">
-                    <span className="account-menu-avatar">
+            <div className="account-wrap">
+              <ProfileMenu
+                user={user}
+                onProfile={() => {
+                  if (user.id) {
+                    window.open(
+                      `https://discord.com/users/${user.id}`,
+                      '_blank',
+                      'noopener,noreferrer'
+                    )
+                  }
+                }}
+                onNowPlaying={() => openView('now')}
+                onSettings={() => openView('settings')}
+                onUpdate={() => {
+                  setUpdateOpen(true)
+                  void window.shen?.checkForUpdates()
+                }}
+                onNotifications={() => setNotificationsOpen(true)}
+                onSupport={() => openView('support')}
+                onSignOut={signOut}
+                trigger={
+                  <button className="account-card" title="Account menu">
+                    <span className="account-flow" aria-hidden="true">
+                      <HalftoneFlow speed={0.55} opacity={0.62} />
+                    </span>
+                    <span className="account-flow-veil" aria-hidden="true" />
+                    <span className="account-avatar-wrap">
                       <img
+                        className="account-avatar"
                         src={user.avatar ?? undefined}
                         alt=""
                         onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
                       />
                       <span className="account-presence" aria-hidden="true" />
                     </span>
-                    <span className="account-menu-copy">
-                      <span className="account-menu-name">
+                    <div className="account-meta">
+                      <div className="account-name">
                         {user.global_name || user.username || 'Shen user'}
-                      </span>
-                      <span className="account-menu-sub">
-                        {user.username ? `@${user.username}` : 'Signed in with Discord'}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="account-menu-sep" />
-                  <button
-                    className="account-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenu(false)
-                      if (user.id) {
-                        window.open(
-                          `https://discord.com/users/${user.id}`,
-                          '_blank',
-                          'noopener,noreferrer'
-                        )
-                      }
-                    }}
-                  >
-                    <CircleUserRound size={16} />
-                    <span>My profile</span>
+                      </div>
+                      <div className="muted account-provider">
+                        <DiscordIcon width={9} height={9} /> Signed in
+                      </div>
+                    </div>
                   </button>
-                  <button
-                    className="account-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenu(false)
-                      openView('settings')
-                    }}
-                  >
-                    <SettingsIcon size={16} />
-                    <span>Settings</span>
-                  </button>
-                  <button
-                    className="account-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenu(false)
-                      setView('support')
-                      setSelectedPlaylist(null)
-                      void window.shen?.checkForUpdates()
-                    }}
-                  >
-                    <RefreshCw size={16} />
-                    <span>Check for updates</span>
-                  </button>
-                  <div className="account-menu-sep" />
-                  <button
-                    className="account-menu-item destructive"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenu(false)
-                      signOut()
-                    }}
-                  >
-                    <LogOut size={16} />
-                    <span>Sign out</span>
-                  </button>
-                </div>
-              ) : null}
+                }
+              />
             </div>
           ) : (
             <button className="signin" onClick={signIn} title="Sign in with Discord">
@@ -1573,7 +1614,7 @@ export default function App() {
                         favorite={isFavorite(track)}
                         onFavorite={() => favorite(track)}
                         onSave={() => save(track)}
-                        onDiscord={() => void startDiscord(track)}
+                        onDiscord={() => void requestDiscord(track)}
                         discordBusy={discordPending === trackKey(track)}
                       />
                     ))}
@@ -1641,6 +1682,7 @@ export default function App() {
               status={status}
               pingSamples={pingSamples}
               relatedTracks={relatedTracks}
+              background={background}
               onPlay={play}
               onSkip={() =>
                 run(async () => {
@@ -1682,13 +1724,10 @@ export default function App() {
                         index={index}
                         active={index === status.position}
                         playing={index === status.position && status.playing}
-                        onPlay={() => void startDiscord(track)}
+                        onPlay={() => void requestDiscord(track)}
                         favorite={isFavorite(track)}
                         onFavorite={() => favorite(track)}
-                        onMoveUp={() => moveLive(index, index - 1)}
-                        onMoveDown={() => moveLive(index, index + 1)}
-                        canMoveUp={index > 0}
-                        canMoveDown={index < status.queue.length - 1}
+                        onReorder={(from, to) => moveLive(from, to)}
                         onRemove={() =>
                           run(async () => {
                             await removeLiveTrack(index)
@@ -1729,13 +1768,10 @@ export default function App() {
                         key={track.id ?? `${trackKey(track)}-${index}`}
                         track={track}
                         index={index}
-                        onPlay={() => void startDiscord(track)}
+                        onPlay={() => void requestDiscord(track)}
                         favorite={isFavorite(track)}
                         onFavorite={() => favorite(track)}
-                        onMoveUp={() => movePending(index, index - 1)}
-                        onMoveDown={() => movePending(index, index + 1)}
-                        canMoveUp={index > 0}
-                        canMoveDown={index < status.pending.length - 1}
+                        onReorder={(from, to) => movePending(from, to)}
                         onRemove={() =>
                           run(async () => {
                             if (track.id) await removePendingTrack(track.id)
@@ -1814,12 +1850,29 @@ export default function App() {
                         </>
                       }
                     />
-                    {statusGuild?.name ? (
+                    {status ? (
                       <div className="status-conn-meta">
-                        <span className="muted">{statusGuild.name}</span>
-                        <span className="muted">
-                          {statusGuild.voiceChannelName ?? 'Not connected'}
-                        </span>
+                        <SourceStack
+                          label="In voice"
+                          items={[
+                            {
+                              src: user?.avatar ?? null,
+                              label: user?.global_name || user?.username || 'You',
+                              note: 'Listening with Shen',
+                              fallback: 'You'
+                            },
+                            {
+                              src: appIcon,
+                              label: 'Shen',
+                              note: 'Music bot',
+                              fallback: 'S'
+                            }
+                          ]}
+                        />
+                        <div className="status-voice-copy">
+                          <span>{statusGuild?.voiceChannelName ?? 'Not connected'}</span>
+                          <span className="muted">{statusGuild?.name ?? 'No server'}</span>
+                        </div>
                       </div>
                     ) : null}
                   </div>
@@ -1977,40 +2030,16 @@ export default function App() {
 
               <div className="about-made">
                 <div>
-                  <div className="about-label">Designed and built by</div>
-                  <div className="about-author">Zagan</div>
+                  <div className="about-label">Made for</div>
+                  <div className="about-author">the Shen community</div>
                 </div>
-                <a
-                  className="about-site"
-                  href="https://zagan.space"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  zagan.space <ArrowUpRight size={12} />
-                </a>
-              </div>
-
-              <div className="about-links">
-                <a
-                  className="about-link"
-                  href="https://github.com/vihanga-nimsara/shen-app"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <GitBranch size={13} /> Repository <ArrowUpRight size={11} />
-                </a>
-                <a
-                  className="about-link"
-                  href="https://github.com/vihanga-nimsara/shen-app/releases/latest"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Download size={13} /> Releases <ArrowUpRight size={11} />
-                </a>
+                <span className="about-badge">
+                  <ShieldCheck size={12} /> Private by design
+                </span>
               </div>
 
               <div className="about-foot">
-                <span className="muted">Made for the Shen community.</span>
+                <span className="muted">Thanks for listening.</span>
                 <span className="muted">{new Date().getFullYear()}</span>
               </div>
             </div>
@@ -2083,7 +2112,7 @@ export default function App() {
                 <div className={`support-note${update.state === 'error' ? ' error' : ''}`}>
                   {update.state === 'error'
                     ? updateInfo.body
-                    : 'Updates come from GitHub releases and install when Shen restarts.'}
+                    : 'Updates install automatically when Shen restarts.'}
                 </div>
               </div>
 
@@ -2126,43 +2155,8 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="about-links">
-                <a
-                  className="about-link"
-                  href="https://github.com/vihanga-nimsara/shen-app"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <GitBranch size={13} /> Repository <ArrowUpRight size={11} />
-                </a>
-                <a
-                  className="about-link"
-                  href="https://github.com/vihanga-nimsara/shen-app/issues"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Bug size={13} /> Report an issue <ArrowUpRight size={11} />
-                </a>
-                <a
-                  className="about-link"
-                  href="https://github.com/vihanga-nimsara/shen-app/releases/latest"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Download size={13} /> Releases <ArrowUpRight size={11} />
-                </a>
-                <a
-                  className="about-link"
-                  href="https://zagan.space"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Globe size={13} /> Website <ArrowUpRight size={11} />
-                </a>
-              </div>
-
               <div className="support-foot">
-                Feedback goes to the Shen team. Releases and updates come from GitHub.
+                Feedback goes to the Shen team. Updates install automatically when Shen restarts.
               </div>
             </div>
           ) : null}
@@ -2334,6 +2328,25 @@ export default function App() {
                       onChange={setFont}
                     />
                   </div>
+                  <div className="setting-row">
+                    <div className="setting-copy">
+                      <div className="setting-name">Now Playing background</div>
+                      <div className="setting-desc">
+                        Choose the animated background behind the now playing card.
+                      </div>
+                    </div>
+                    <SettingDropdown
+                      ariaLabel="Now Playing background"
+                      value={background}
+                      options={[
+                        { value: 'aurora', label: 'Soft Aurora' },
+                        { value: 'halftone', label: 'Halftone Flow' }
+                      ]}
+                      onChange={(value) =>
+                        setBackground(value === 'halftone' ? 'halftone' : 'aurora')
+                      }
+                    />
+                  </div>
                 </div>
                 <div className="settings-card">
                   <div className="setting-row">
@@ -2353,6 +2366,26 @@ export default function App() {
                     </div>
                     <span className="setting-value">{volume}%</span>
                   </div>
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <div className="settings-title">Your activity</div>
+                <div className="settings-card">
+                  <ContextMeter
+                    title="Saved across Shen"
+                    items={[
+                      { label: 'Library', value: library.length, tone: 'violet' },
+                      { label: 'Favorites', value: favorites.length, tone: 'green' },
+                      { label: 'Playlists', value: playlists.length, tone: 'amber' },
+                      { label: 'History', value: status?.history?.length ?? 0, tone: 'blue' }
+                    ]}
+                    note={
+                      user?.username
+                        ? `For @${user.username} on this device.`
+                        : 'Saved on this device.'
+                    }
+                  />
                 </div>
               </div>
 
@@ -2379,7 +2412,8 @@ export default function App() {
           ) : null}
         </section>
 
-        <footer className="player">
+        <footer className="player is-elastic">
+          <span className="player-ribbon" aria-hidden="true" />
           {coverUrl(dockTrack) ? (
             <img className="thumb" src={coverUrl(dockTrack) ?? undefined} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
           ) : (
@@ -2413,14 +2447,12 @@ export default function App() {
           </div>
           <div className="seek">
             <span className="time">{formatDuration(position)}</span>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(0, Math.floor(duration))}
-              step={1}
-              value={Math.min(Math.floor(position), Math.floor(duration))}
-              onChange={(e) => seek(Number(e.target.value))}
+            <ElasticSlider
+              value={position}
+              max={duration}
+              onChange={seek}
               disabled={!current}
+              label="Seek track"
             />
             <span className="time">{formatDuration(duration)}</span>
           </div>
@@ -2443,7 +2475,7 @@ export default function App() {
             {current ? (
               <button
                 className="btn small"
-                onClick={() => void startDiscord(current)}
+                onClick={() => void requestDiscord(current)}
                 disabled={discordPending === trackKey(current)}
                 title="Play this track in Discord"
               >
@@ -2546,11 +2578,6 @@ export default function App() {
                 {feedbackResult && !feedbackResult.ok ? (
                   <div className="feedback-error">
                     <span>{feedbackResult.message}</span>
-                    {feedbackResult.issueUrl ? (
-                      <a href={feedbackResult.issueUrl} target="_blank" rel="noreferrer">
-                        Open a GitHub issue instead
-                      </a>
-                    ) : null}
                   </div>
                 ) : null}
 
@@ -2590,6 +2617,118 @@ export default function App() {
           </form>
         </div>
       ) : null}
+
+      {notificationsOpen ? (
+        <div className="modal-backdrop" onClick={() => setNotificationsOpen(false)}>
+          <div
+            className="notif-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Notifications"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="notif-center-head">
+              <div>
+                <h2>Notifications</h2>
+                <p>Updates, Discord playback and queue activity.</p>
+              </div>
+              <button
+                type="button"
+                className="feedback-close"
+                onClick={() => setNotificationsOpen(false)}
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="notif-center-list">
+              {notifications.length === 0 ? (
+                <div className="empty">Nothing new right now.</div>
+              ) : (
+                notifications.map((item) => (
+                  <div
+                    className={`notif-center-item is-${item.tone ?? 'default'}`}
+                    key={item.id}
+                  >
+                    <span className="notif-center-dot" aria-hidden="true" />
+                    <div className="notif-center-copy">
+                      <div className="notif-center-title">{item.title}</div>
+                      <div className="notif-center-sub">{item.subtitle}</div>
+                    </div>
+                    <span className="notif-center-time">{item.time}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="notif-center-foot">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setNotificationsOpen(false)
+                  setUpdateOpen(true)
+                }}
+              >
+                <RefreshCw size={13} /> Update Shen
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  setNotificationsOpen(false)
+                  openView('support')
+                }}
+              >
+                <LifeBuoy size={13} /> Open Support
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {importSummary ? (
+        <ImportDialog
+          summary={importSummary}
+          onClose={() => setImportSummary(null)}
+          onOpenQueue={() => {
+            setImportSummary(null)
+            openView('queue')
+          }}
+          onOpenPlaylist={(id) => {
+            setImportSummary(null)
+            openPlaylist(id)
+          }}
+        />
+      ) : null}
+
+      {gateTrack ? (
+        <DiscordGate
+          title={gateTrack.title}
+          onClose={() => setGateTrack(null)}
+          onDecision={(decision, scope) => {
+            const track = gateTrack
+            if (decision === 'allow') {
+              if (scope === 'session') setGateSession(true)
+              window.setTimeout(() => setGateTrack(null), 380)
+              void startDiscord(track)
+            } else if (decision === 'deny') {
+              window.setTimeout(() => setGateTrack(null), 380)
+            }
+          }}
+        />
+      ) : null}
+
+      <UpdateDialog
+        open={updateOpen}
+        update={update}
+        version={update.version ?? appVersion}
+        notes={UPDATE_NOTES}
+        onClose={() => setUpdateOpen(false)}
+        onCheck={() => void window.shen?.checkForUpdates()}
+        onInstall={() => void window.shen?.installUpdate()}
+      />
+
+      <Toaster />
     </div>
   )
 }
@@ -2609,10 +2748,7 @@ function TrackRow({
   removeLabel,
   onAddToPlaylist,
   playlists,
-  onMoveUp,
-  onMoveDown,
-  canMoveUp,
-  canMoveDown,
+  onReorder,
   discordBusy,
   note
 }: {
@@ -2630,25 +2766,63 @@ function TrackRow({
   removeLabel?: string
   onAddToPlaylist?: (playlistId: string) => void
   playlists?: Playlist[]
-  onMoveUp?: () => void
-  onMoveDown?: () => void
-  canMoveUp?: boolean
-  canMoveDown?: boolean
+  onReorder?: (from: number, to: number) => void
   discordBusy?: boolean
   note?: string
 }) {
   const art = coverUrl(track)
   return (
     <div
-      className={`row${active ? ' active' : ''}${playing ? ' playing' : ''}`}
+      className={`row${active ? ' active' : ''}${playing ? ' playing' : ''}${onReorder ? ' is-sortable' : ''}`}
       onDoubleClick={onPlay}
       style={{ animationDelay: `${Math.min(index, 9) * 18}ms` }}
+      draggable={Boolean(onReorder)}
+      onDragStart={(event) => {
+        if (!onReorder) return
+        const grip = (event.target as HTMLElement).closest('.row-grip')
+        if (!grip) {
+          event.preventDefault()
+          return
+        }
+        event.dataTransfer.effectAllowed = 'move'
+        event.dataTransfer.setData('text/plain', String(index))
+        event.currentTarget.classList.add('is-dragging')
+      }}
+      onDragEnd={(event) => event.currentTarget.classList.remove('is-dragging')}
+      onDragOver={(event) => {
+        if (!onReorder) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+      }}
+      onDrop={(event) => {
+        if (!onReorder) return
+        event.preventDefault()
+        const from = Number(event.dataTransfer.getData('text/plain'))
+        if (Number.isFinite(from) && from !== index) onReorder(from, index)
+      }}
     >
-      {art ? (
-        <img className="thumb" src={art} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
-      ) : (
-        <div className="thumb" />
-      )}
+      {onReorder ? (
+        <span
+          className="row-grip"
+          title="Drag to reorder"
+          aria-hidden="true"
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          <GripVertical size={13} />
+        </span>
+      ) : null}
+      <TrackHoverCard
+        title={track.title}
+        detail={track.duration ? formatDuration(track.duration) : track.durationRaw || 'Live'}
+        description={`${track.artist || 'Unknown artist'}${note ? ` · ${note}` : ''}${active ? ' · Playing now' : ''}`}
+      >
+        {art ? (
+          <img className="thumb" src={art} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+        ) : (
+          <div className="thumb" />
+        )}
+      </TrackHoverCard>
       <div className="meta" onClick={onPlay} style={{ cursor: 'pointer' }}>
         <div className="title">
           {playing ? (
@@ -2724,16 +2898,6 @@ function TrackRow({
             )}
           </button>
         ) : null}
-        {onMoveUp ? (
-          <button className="btn link" onClick={onMoveUp} disabled={!canMoveUp} title="Move up">
-            <ArrowUp size={14} />
-          </button>
-        ) : null}
-        {onMoveDown ? (
-          <button className="btn link" onClick={onMoveDown} disabled={!canMoveDown} title="Move down">
-            <ArrowDown size={14} />
-          </button>
-        ) : null}
         {onRemove ? (
           <button className="btn link danger" onClick={onRemove} title={removeLabel ?? 'Remove'}>
             <Trash2 size={14} />
@@ -2750,6 +2914,7 @@ function NowPlaying({
   status,
   pingSamples,
   relatedTracks,
+  background,
   onPlay,
   onSkip,
   onStop,
@@ -2762,6 +2927,7 @@ function NowPlaying({
   status: Status | null
   pingSamples: { at: number; ms: number }[]
   relatedTracks?: Track[]
+  background: 'aurora' | 'halftone'
   onPlay: (track: Track) => void
   onSkip: () => void
   onStop: () => void
@@ -2795,31 +2961,35 @@ function NowPlaying({
 
   return (
     <div className="now-tab">
-      <div className="now-ambient" aria-hidden="true">
+      <div className={`now-ambient${background === 'halftone' ? ' is-halftone' : ''}`} aria-hidden="true">
         {coverUrl(track) ? (
           <img className="now-ambient-cover" src={coverUrl(track) ?? undefined} alt="" />
         ) : null}
-        <SoftAurora
-          speed={3}
-          scale={0.1}
-          brightness={1.35}
-          color1="#ffffff"
-          color2="#ffffff"
-          bandHeight={0}
-          bandSpread={1}
-          enableMouseInteraction
-          mouseInfluence={0}
-          spectrum={1}
-          colorSpeed={1}
-          noiseFrequency={2.5}
-          noiseAmplitude={0}
-          tilt={0}
-          octaveDecay={0}
-          layerOffset={0}
-          clickPulse={false}
-          intro
-          lightMode={false}
-        />
+        {background === 'halftone' ? (
+          <HalftoneFlow className="now-flow" speed={0.7} opacity={0.9} />
+        ) : (
+          <SoftAurora
+            speed={3}
+            scale={0.1}
+            brightness={1.35}
+            color1="#ffffff"
+            color2="#ffffff"
+            bandHeight={0}
+            bandSpread={1}
+            enableMouseInteraction
+            mouseInfluence={0}
+            spectrum={1}
+            colorSpeed={1}
+            noiseFrequency={2.5}
+            noiseAmplitude={0}
+            tilt={0}
+            octaveDecay={0}
+            layerOffset={0}
+            clickPulse={false}
+            intro
+            lightMode={false}
+          />
+        )}
         <div className="now-veil" />
       </div>
 
@@ -2919,7 +3089,7 @@ function updateMessage(status: UpdateStatus): { title: string; body: string } {
     case 'dev':
       return {
         title: 'Updates are checked in the packaged app',
-        body: 'Run the installed build to check GitHub releases.'
+        body: 'Update checks run in the installed app.'
       }
     case 'checking':
       return { title: 'Checking for updates…', body: 'Looking at the latest GitHub release.' }
@@ -2947,7 +3117,7 @@ function updateMessage(status: UpdateStatus): { title: string; body: string } {
             : 'Could not check for updates. Try again in a minute.'
       }
     default:
-      return { title: 'Shen is up to date', body: 'You are on the latest GitHub release.' }
+      return { title: 'Shen is up to date', body: 'You are on the latest version.' }
   }
 }
 

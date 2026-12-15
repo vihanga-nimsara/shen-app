@@ -142,7 +142,7 @@ export function heroCoverUrl(track: Track | null | undefined): string | null {
 
 export async function searchTracks(q: string, source: 'music' | 'video'): Promise<Track[]> {
   const data = await request<{ results: Track[] }>(
-    `/api/search?q=${encodeURIComponent(q)}&source=${source}`
+    `/api/search?q=${encodeURIComponent(q)}&source=${source}&limit=40`
   )
   return data.results
 }

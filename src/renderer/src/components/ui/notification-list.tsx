@@ -29,21 +29,6 @@ const getCardVariants = (i: number) => ({
   },
 })
 
-const textSwitchTransition: Transition = {
-  duration: 0.22,
-  ease: "easeInOut",
-}
-
-const notificationTextVariants = {
-  collapsed: { opacity: 1, y: 0, pointerEvents: "auto" as const },
-  expanded: { opacity: 0, y: -16, pointerEvents: "none" as const },
-}
-
-const viewAllTextVariants = {
-  collapsed: { opacity: 0, y: 16, pointerEvents: "none" as const },
-  expanded: { opacity: 1, y: 0, pointerEvents: "auto" as const },
-}
-
 interface NotificationListProps {
   items: AppNotification[]
   onOpen?: () => void
@@ -89,22 +74,10 @@ function NotificationList({ items, onOpen }: NotificationListProps) {
       <div className="notif-foot">
         <span className="notif-badge">{items.length}</span>
         <span className="notif-switch">
-          <motion.span
-            className="notif-label"
-            variants={notificationTextVariants}
-            transition={textSwitchTransition}
-          >
-            Notifications
-          </motion.span>
-          <motion.button
-            type="button"
-            className="notif-label notif-viewall"
-            variants={viewAllTextVariants}
-            transition={textSwitchTransition}
-            onClick={onOpen}
-          >
+          <span className="notif-label">Notifications</span>
+          <button type="button" className="notif-label notif-viewall" onClick={onOpen}>
             View all <ArrowUpRight size={13} />
-          </motion.button>
+          </button>
         </span>
       </div>
     </motion.div>

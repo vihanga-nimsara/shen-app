@@ -1,78 +1,20 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
-import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar'
+import { cloneElement, useRef, useState, type ReactElement } from 'react'
 import {
   Bell,
   CircleUserRound,
   LifeBuoy,
   LogOut,
-  MoreHorizontal,
   Radio,
   RefreshCw,
   Settings
 } from 'lucide-react'
 
-import { cn } from '@/lib/utils'
 import type { User } from '../../api'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from './base/dropdown-menu'
-
-function Avatar({
-  className,
-  size = 'default',
-  ...props
-}: AvatarPrimitive.Root.Props & {
-  size?: 'default' | 'sm' | 'lg'
-}) {
-  return (
-    <AvatarPrimitive.Root
-      data-slot="avatar"
-      data-size={size}
-      className={cn(
-        'group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-6 dark:after:mix-blend-lighten',
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
-  return (
-    <AvatarPrimitive.Image
-      data-slot="avatar-image"
-      className={cn('aspect-square size-full rounded-full object-cover', className)}
-      {...props}
-    />
-  )
-}
-
-function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props) {
-  return (
-    <AvatarPrimitive.Fallback
-      data-slot="avatar-fallback"
-      className={cn(
-        'flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs',
-        className
-      )}
-      {...props}
-    />
-  )
-}
+import { AnchoredMenu } from './anchored-menu'
 
 /**
- * Sign-card dropdown in the ReUI dropdown-menu-1 shape (grouped items,
- * separators) plus the dropdown-menu-5 submenu pattern, sized to sit beside
- * the account card instead of covering the sidebar.
+ * Sign-card menu in the ReUI dropdown-menu-1 shape: grouped items with a label
+ * and separators, anchored to the right of the account card.
  */
 export function ProfileMenu({
   user,
@@ -95,136 +37,132 @@ export function ProfileMenu({
   onSupport: () => void
   onSignOut: () => void
 }) {
-  const name = user.global_name || user.username || 'Shen user'
-  const initials = name
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-
-  const rootRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState<CSSProperties | undefined>(undefined)
 
-  // Anchor the menu to the account card with zoom-safe viewport coordinates.
-  // Floating UI measures unzoomed rects, which drifts when the app interface
-  // scale (CSS zoom on <html>) is anything other than 100%.
-  useLayoutEffect(() => {
-    if (!open) {
-      setPosition(undefined)
-      return
-    }
+  const close = () => setOpen(false)
+  const run = (action: () => void) => {
+    close()
+    action()
+  }
 
-    const place = () => {
-      const trigger = rootRef.current?.querySelector('.account-card') as HTMLElement | null
-      if (!trigger) return
-      const rect = trigger.getBoundingClientRect()
-      const rawZoom = parseFloat(getComputedStyle(document.documentElement).zoom || '1')
-      const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
-      const gap = 10
-      setPosition({
-        '--menu-left': `${rect.right / zoom + gap}px`,
-        '--menu-bottom': `${(window.innerHeight - rect.bottom) / zoom}px`
-      } as CSSProperties)
-    }
-
-    place()
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  }, [open])
+  const triggerNode = cloneElement(
+    trigger,
+    {
+      onClick: () => setOpen((value) => !value),
+      'aria-haspopup': 'menu',
+      'aria-expanded': open
+    } as Partial<typeof trigger.props>
+  )
 
   return (
-    <div ref={rootRef} className="account-menu-root">
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger render={trigger} />
-        <DropdownMenuContent
-          className="w-60 p-1.5"
-          align="end"
-          side="right"
-          sideOffset={10}
-          positionerClassName="account-menu-fixed"
-          positionerStyle={position}
+    <div className="account-menu-root" ref={wrapRef}>
+      {triggerNode}
+      <AnchoredMenu
+        open={open}
+        anchorRef={wrapRef}
+        anchorSelector=".account-card"
+        placement="right-end"
+        label="Account menu"
+        onClose={close}
+        className="reui-menu--wide"
+      >
+        <div className="reui-menu-head">
+          <span className="reui-menu-avatar">
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt=""
+                onError={(event) => {
+                  event.currentTarget.style.visibility = 'hidden'
+                }}
+              />
+            ) : (
+              (user.global_name || user.username || 'S').slice(0, 1).toUpperCase()
+            )}
+          </span>
+          <span className="reui-menu-head-copy">
+            <strong>{user.global_name || user.username || 'Shen user'}</strong>
+            <span>
+              {user.username ? `@${user.username}` : 'Signed in with Discord'}
+            </span>
+          </span>
+        </div>
+
+        <div className="reui-menu-sep" />
+
+        <div className="reui-menu-label">My Account</div>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item"
+          onClick={() => run(onProfile)}
         >
-        <DropdownMenuGroup>
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <div className="relative">
-              <Avatar className="size-9">
-                {user.avatar ? <AvatarImage src={user.avatar} alt={name} /> : null}
-                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-              </Avatar>
-              <span className="ring-card absolute right-0 bottom-0 block size-2 rounded-full bg-[#22c55e] ring-2" />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[13.5px] font-semibold leading-tight text-foreground">
-                {name}
-              </span>
-              <span className="truncate text-[11.5px] leading-tight text-muted-foreground">
-                {user.username ? `@${user.username}` : 'Signed in with Discord'}
-              </span>
-            </div>
-          </div>
-        </DropdownMenuGroup>
+          <CircleUserRound size={15} />
+          <span>Profile</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item"
+          onClick={() => run(onNowPlaying)}
+        >
+          <Radio size={15} />
+          <span>Now Playing</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item"
+          onClick={() => run(onSettings)}
+        >
+          <Settings size={15} />
+          <span>Settings</span>
+        </button>
 
-        <DropdownMenuSeparator />
+        <div className="reui-menu-sep" />
 
-        <DropdownMenuGroup>
-          <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onProfile}>
-            <CircleUserRound className="size-4 text-foreground" />
-            <span>Profile</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onNowPlaying}>
-            <Radio className="size-4 text-foreground" />
-            <span>Now Playing</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <div className="reui-menu-label">App</div>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item"
+          onClick={() => run(onUpdate)}
+        >
+          <RefreshCw size={15} />
+          <span>Update Shen</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item"
+          onClick={() => run(onNotifications)}
+        >
+          <Bell size={15} />
+          <span>Notification centre</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item"
+          onClick={() => run(onSupport)}
+        >
+          <LifeBuoy size={15} />
+          <span>About &amp; support</span>
+        </button>
 
-        <DropdownMenuSeparator />
+        <div className="reui-menu-sep" />
 
-        <DropdownMenuGroup>
-          <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onSettings}>
-            <Settings className="size-4 text-foreground" />
-            <span>Settings</span>
-          </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="gap-2 px-2.5 py-2 text-[13px]">
-              <MoreHorizontal className="size-4 text-foreground" />
-              <span>More</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuPortal>
-              <DropdownMenuSubContent className="w-48 p-1.5" sideOffset={8}>
-                <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onNotifications}>
-                  <Bell className="size-4 text-foreground" />
-                  <span>Notification centre</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onUpdate}>
-                  <RefreshCw className="size-4 text-foreground" />
-                  <span>Update Shen</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="gap-2 px-2.5 py-2 text-[13px]" onClick={onSupport}>
-                  <LifeBuoy className="size-4 text-foreground" />
-                  <span>Support</span>
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuPortal>
-          </DropdownMenuSub>
-        </DropdownMenuGroup>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            variant="destructive"
-            className="gap-2 px-2.5 py-2 text-[13px]"
-            onClick={onSignOut}
-          >
-            <LogOut className="size-4" />
-            <span>Sign out</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-      </DropdownMenu>
+        <button
+          type="button"
+          role="menuitem"
+          className="reui-menu-item is-danger"
+          onClick={() => run(onSignOut)}
+        >
+          <LogOut size={15} />
+          <span>Sign out</span>
+        </button>
+      </AnchoredMenu>
     </div>
   )
 }

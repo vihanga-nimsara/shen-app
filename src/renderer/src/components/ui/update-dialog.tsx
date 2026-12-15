@@ -1,9 +1,7 @@
 import { ArrowDownToLine, Check, Download, RefreshCw, Sparkles, X } from 'lucide-react'
 import type { UpdateStatus } from '../../../../shared/update-types'
 
-import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from '../reui/frame'
 import { Badge } from '../reui/badge'
-import { Avatar, AvatarFallback } from './base/avatar'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './base/accordion'
 
 function stateCopy(update: UpdateStatus) {
@@ -110,102 +108,84 @@ export function UpdateDialog({
         aria-label="Shen update"
         onClick={(event) => event.stopPropagation()}
       >
-        <Frame className="w-full [--frame-radius:5px]" spacing="sm">
-          <FrameHeader className="flex-row items-start gap-2.5">
-            <span className="update-badge">
-              {ready ? <Check size={16} /> : <ArrowDownToLine size={16} />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <FrameTitle>{ready ? 'Ready to install' : `Shen ${version}`}</FrameTitle>
-              <FrameDescription>{stateCopy(update)}</FrameDescription>
-            </div>
-            <button type="button" className="update-close" onClick={onClose} aria-label="Close">
-              <X size={14} />
-            </button>
-          </FrameHeader>
+        <div className="update-head">
+          <span className="update-badge">
+            {ready ? <Check size={16} /> : <ArrowDownToLine size={16} />}
+          </span>
+          <div className="update-head-copy">
+            <h2>{ready ? 'Ready to install' : `Shen ${version}`}</h2>
+            <p>{stateCopy(update)}</p>
+          </div>
+          <button type="button" className="update-close" onClick={onClose} aria-label="Close">
+            <X size={14} />
+          </button>
+        </div>
 
-          <FramePanel>
-            <div className="update-whats">
-              <div className="update-whats-title">What's new</div>
-              <ul>
-                {notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            </div>
-          </FramePanel>
+        <div className="update-whats">
+          <div className="update-whats-title">What's new</div>
+          <ul>
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </div>
 
-          <FramePanel className="p-1.5">
-            <Frame className="border-none" stacked spacing="xs">
-              {steps.map((step) => (
-                <FramePanel key={step.value} className="p-0">
-                  <Accordion
-                    key={`${step.value}-${update.state}`}
-                    type="single"
-                    collapsible
-                    defaultValue={activeValue === step.value ? step.value : undefined}
-                    className="border-none"
-                  >
-                    <AccordionItem
-                      value={step.value}
-                      className="border-none bg-transparent p-0 **:data-[slot=accordion-content]:p-0!"
+        <div className="update-steps">
+          <Accordion
+            key={update.state}
+            type="single"
+            collapsible
+            defaultValue={activeValue}
+          >
+            {steps.map((step) => (
+              <AccordionItem key={step.value} value={step.value} className="update-step">
+                <AccordionTrigger className="update-step-trigger hover:no-underline">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="update-step-icon">{step.icon}</span>
+                    <span className="update-step-title">{step.title}</span>
+                    <Badge
+                      variant={step.value === activeValue ? status.variant : 'secondary'}
+                      size="sm"
                     >
-                      <AccordionTrigger className="items-center px-1 py-1 hover:no-underline">
-                        <div className="flex items-center gap-2">
-                          <Avatar className="size-8 border">
-                            <AvatarFallback className="text-xs">{step.icon}</AvatarFallback>
-                          </Avatar>
-                          <div className="inline-flex items-center gap-2">
-                            <span className="text-foreground/90 font-semibold tracking-tight">
-                              {step.title}
-                            </span>
-                            <Badge
-                              variant={step.value === activeValue ? status.variant : 'secondary'}
-                              size="sm"
-                            >
-                              {step.badge}
-                            </Badge>
-                          </div>
-                        </div>
-                      </AccordionTrigger>
-                      <AccordionContent className="text-muted-foreground py-0 pl-11">
-                        {step.body}
-                        {step.value === 'download' && (update.state === 'downloading' || ready) ? (
-                          <div className="update-progress mt-2">
-                            <span style={{ width: `${ready ? 100 : percent}%` }} />
-                          </div>
-                        ) : null}
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
-                </FramePanel>
-              ))}
-            </Frame>
-          </FramePanel>
+                      {step.badge}
+                    </Badge>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="update-step-content">
+                  {step.body}
+                  {step.value === 'download' && (update.state === 'downloading' || ready) ? (
+                    <div className="update-progress mt-2">
+                      <span style={{ width: `${ready ? 100 : percent}%` }} />
+                    </div>
+                  ) : null}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
 
-          <FrameFooter className="flex-row items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs">
-              {update.state === 'downloaded'
-                ? 'Restart to apply the update.'
-                : 'Updates install when Shen restarts.'}
-            </span>
-            <div className="flex gap-2">
-              <button type="button" className="btn" onClick={onClose}>
-                Later
+        <div className="update-foot">
+          <span>
+            {update.state === 'downloaded'
+              ? 'Restart to apply the update.'
+              : 'Updates install when Shen restarts.'}
+          </span>
+          <div className="flex gap-2">
+            <button type="button" className="btn" onClick={onClose}>
+              Later
+            </button>
+            {ready ? (
+              <button type="button" className="btn primary" onClick={onInstall}>
+                <RefreshCw size={13} /> Restart and install
               </button>
-              {ready ? (
-                <button type="button" className="btn primary" onClick={onInstall}>
-                  <RefreshCw size={13} /> Restart and install
-                </button>
-              ) : (
-                <button type="button" className="btn primary" onClick={onCheck} disabled={busy}>
-                  {busy ? <span className="spinner small" /> : <ArrowDownToLine size={13} />}
-                  {busy ? 'Working…' : 'Update now'}
-                </button>
-              )}
-            </div>
-          </FrameFooter>
-        </Frame>
+            ) : (
+              <button type="button" className="btn primary" onClick={onCheck} disabled={busy}>
+                {busy ? <span className="spinner small" /> : <ArrowDownToLine size={13} />}
+                {busy ? 'Working…' : 'Update now'}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

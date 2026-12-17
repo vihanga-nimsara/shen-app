@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 export type GlassActionPhase = 'idle' | 'pending' | 'success'
 
@@ -8,7 +9,7 @@ export interface GlassActionSweep {
 }
 
 export interface GlassActionButtonProps {
-  /** Change this value to reset the button back to its idle label. */
+  /** Change this value to reset the button and split the droplet off again. */
   resetKey?: number | string
   size?: 'sm' | 'md' | 'lg'
   material?: 'clear' | 'tinted' | 'frosted'
@@ -31,10 +32,19 @@ export const GLASS_BLUE_WAVE = ['#0b3fb8', '#0a6cff', '#5aa9ff', '#d6e9ff']
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ')
 
+interface SweepOrigin {
+  key: number
+  x: number
+  y: number
+}
+
 /**
- * Liquid-glass action button with the pending droplet, letter-by-letter label
- * morph and blue ring sweep on success. The idle press flow matches the demo
- * API; `phase` lets the Discord toast drive the same animation from status.
+ * Liquid-glass action button:
+ * - the arrow droplet splits off and melts into the button on press
+ * - each label comes in letter by letter
+ * - resetKey splits the droplet back out and morphs the label back
+ * - success with `sweep` draws the page toward the button and opens the
+ *   full-screen blue ring wave from the button centre.
  */
 export function GlassActionButton({
   resetKey,
@@ -50,9 +60,12 @@ export function GlassActionButton({
   phase
 }: GlassActionButtonProps) {
   const [internal, setInternal] = useState<GlassActionPhase>('idle')
-  const [sweepKey, setSweepKey] = useState(0)
+  const [sweepOrigin, setSweepOrigin] = useState<SweepOrigin | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const previous = useRef<GlassActionPhase>('idle')
   const mounted = useRef(false)
+  const sweepTimer = useRef<number | null>(null)
+  const jiggleTimer = useRef<number | null>(null)
   const state = phase ?? internal
 
   useEffect(() => {
@@ -60,17 +73,56 @@ export function GlassActionButton({
   }, [resetKey])
 
   useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true
-      previous.current = state
-      if (state === 'success') setSweepKey((key) => key + 1)
-      return
-    }
-    if (previous.current !== 'success' && state === 'success') {
-      setSweepKey((key) => key + 1)
-    }
+    const opening = !mounted.current
+    const previousState = previous.current
+    mounted.current = true
     previous.current = state
-  }, [state])
+    if (state !== 'success') return
+    if (!opening && previousState === 'success') return
+    if (!sweep) return
+
+    const button = buttonRef.current
+    if (!button) return
+    const rect = button.getBoundingClientRect()
+    const rawZoom = parseFloat(
+      getComputedStyle(document.documentElement).zoom ||
+        document.documentElement.style.zoom ||
+        '1'
+    )
+    const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
+    const x = (rect.left + rect.width / 2) / zoom
+    const y = (rect.top + rect.height / 2) / zoom
+    setSweepOrigin({ key: Date.now(), x, y })
+
+    // "the page is drawn a little towards the button": the app shell jiggles
+    // toward the button while the ring wave opens from the centre.
+    const win = document.querySelector('.window') as HTMLElement | null
+    if (win) {
+      const winRect = win.getBoundingClientRect()
+      const originX = ((rect.left + rect.width / 2 - winRect.left) / winRect.width) * 100
+      const originY = ((rect.top + rect.height / 2 - winRect.top) / winRect.height) * 100
+      win.style.setProperty('--glass-sweep-x', `${originX}%`)
+      win.style.setProperty('--glass-sweep-y', `${originY}%`)
+      win.classList.remove('is-glass-sweep')
+      void win.offsetWidth
+      win.classList.add('is-glass-sweep')
+      if (jiggleTimer.current) window.clearTimeout(jiggleTimer.current)
+      jiggleTimer.current = window.setTimeout(() => {
+        win.classList.remove('is-glass-sweep')
+      }, 1120)
+    }
+    if (sweepTimer.current) window.clearTimeout(sweepTimer.current)
+    sweepTimer.current = window.setTimeout(() => setSweepOrigin(null), 1450)
+  }, [state, sweep])
+
+  useEffect(
+    () => () => {
+      if (sweepTimer.current) window.clearTimeout(sweepTimer.current)
+      if (jiggleTimer.current) window.clearTimeout(jiggleTimer.current)
+      document.querySelector('.window')?.classList.remove('is-glass-sweep')
+    },
+    []
+  )
 
   const run = async () => {
     if (disabled || state === 'pending') return
@@ -89,6 +141,7 @@ export function GlassActionButton({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       disabled={disabled || state === 'pending'}
       onClick={() => {
@@ -113,24 +166,11 @@ export function GlassActionButton({
       <span className="glass-action-surface" aria-hidden="true">
         <span className="glass-action-sheen" />
       </span>
+      <span className="glass-action-melt" aria-hidden="true" />
 
       {state === 'pending' ? (
         <span className="glass-action-spinner" aria-hidden="true">
           <span />
-        </span>
-      ) : null}
-
-      {state === 'success' ? (
-        <span className="glass-action-check" aria-hidden="true">
-          <svg viewBox="0 0 16 16" fill="none">
-            <path
-              d="M3.5 8.6 6.4 11.5 12.5 4.8"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
         </span>
       ) : null}
 
@@ -146,21 +186,35 @@ export function GlassActionButton({
         ))}
       </span>
 
-      <span className="glass-action-arrow" aria-hidden="true">
-        <svg viewBox="0 0 16 16" fill="none">
-          <path
-            d="M8 2.5v9.2m0 0L4.6 8.4M8 11.7l3.4-3.3"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+      <span className="glass-action-droplet" aria-hidden="true">
+        <span className="glass-action-droplet-arrow">
+          <svg viewBox="0 0 16 16" fill="none">
+            <path
+              d="M3.2 8h9.2m-3.4-3.4L12.4 8 9 11.4"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
       </span>
 
-      {sweep && state === 'success' ? (
-        <span key={sweepKey} className="glass-action-sweep" aria-hidden="true" />
-      ) : null}
+      {sweepOrigin
+        ? createPortal(
+            <span
+              key={sweepOrigin.key}
+              className="glass-sweep-layer"
+              style={{ left: `${sweepOrigin.x}px`, top: `${sweepOrigin.y}px` }}
+              aria-hidden="true"
+            >
+              <span className="glass-sweep-ring is-wave-1" />
+              <span className="glass-sweep-ring is-wave-2" />
+              <span className="glass-sweep-ring is-wave-3" />
+            </span>,
+            document.body
+          )
+        : null}
     </button>
   )
 }

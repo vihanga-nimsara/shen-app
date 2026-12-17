@@ -6383,9 +6383,9 @@ input[type='range']:disabled::-webkit-slider-thumb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-width: 160px;
-  padding: 0 22px;
+  gap: 12px;
+  min-width: 170px;
+  padding: 0 16px 0 24px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -6398,19 +6398,21 @@ input[type='range']:disabled::-webkit-slider-thumb {
   white-space: nowrap;
   cursor: pointer;
   -webkit-appearance: none;
-  transition: transform 180ms var(--hold-ease), filter 180ms ease;
+  transition: transform 200ms var(--hold-ease), filter 200ms ease;
 }
 .glass-action--sm {
-  height: 36px;
-  padding: 0 16px;
+  height: 38px;
+  gap: 10px;
+  padding: 0 12px 0 18px;
   font-size: 13px;
 }
 .glass-action--md {
-  height: 44px;
+  height: 46px;
 }
 .glass-action--lg {
-  height: 52px;
-  padding: 0 26px;
+  height: 56px;
+  gap: 14px;
+  padding: 0 16px 0 28px;
   font-size: 15px;
 }
 .glass-action-surface {
@@ -6433,13 +6435,11 @@ input[type='range']:disabled::-webkit-slider-thumb {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 52%, rgba(0, 0, 0, 0.1)),
     color-mix(in srgb, var(--lg-wave-2, #0a6cff) 42%, transparent);
-  color: var(--text-base);
 }
 .glass-action--frosted .glass-action-surface {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.12) 56%, rgba(0, 0, 0, 0.06)),
     color-mix(in srgb, var(--lg-wave-2, #0a6cff) 28%, var(--bg-raised));
-  color: var(--text-base);
 }
 .glass-action-sheen {
   position: absolute;
@@ -6468,28 +6468,104 @@ input[type='range']:disabled::-webkit-slider-thumb {
 .glass-action:disabled {
   cursor: default;
 }
-.glass-action > :not(.glass-action-surface):not(.glass-action-sweep) {
+.glass-action > :not(.glass-action-surface):not(.glass-action-melt) {
   position: relative;
   z-index: 2;
 }
-.glass-action-arrow {
+
+/* The droplet: idle it sits at the right; on press it melts into the button. */
+.glass-action-droplet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  max-width: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 26%,
+    rgba(255, 255, 255, 0.46),
+    rgba(255, 255, 255, 0.16) 58%,
+    rgba(255, 255, 255, 0.06)
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.18),
+    0 6px 14px -4px rgba(4, 24, 82, 0.55);
+  transition:
+    max-width 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.glass-action--sm .glass-action-droplet {
+  width: 28px;
+  height: 28px;
+  max-width: 28px;
+}
+.glass-action-droplet-arrow {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  transition: transform 360ms var(--hold-ease), opacity 260ms ease;
+  width: 16px;
+  height: 16px;
+  transition: transform 420ms var(--hold-ease), opacity 240ms ease;
 }
-.glass-action-arrow svg {
-  width: 13px;
-  height: 13px;
+.glass-action-droplet-arrow svg {
+  width: 15px;
+  height: 15px;
 }
-.glass-action[data-phase='pending'] .glass-action-arrow,
-.glass-action[data-phase='success'] .glass-action-arrow {
-  transform: translate(10px, 7px) scale(0.3);
+.glass-action:hover:not(:disabled) .glass-action-droplet {
+  transform: translateX(2px) scale(1.04);
+}
+.glass-action:hover:not(:disabled) .glass-action-droplet-arrow {
+  transform: translateX(1px);
+}
+.glass-action[data-phase='pending'] .glass-action-droplet,
+.glass-action[data-phase='success'] .glass-action-droplet {
+  max-width: 0;
+  margin-left: -14px;
   opacity: 0;
+  transform: translateX(-26px) scale(0.15) rotate(-170deg);
+}
+.glass-action[data-phase='pending'] .glass-action-melt {
+  animation: glass-melt 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.glass-action-melt {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #8cc0ff, #0a6cff 62%, #0b3fb8);
+  box-shadow: 0 0 18px rgba(90, 169, 255, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(1);
+}
+.glass-action--lg .glass-action-melt {
+  right: 16px;
+}
+@keyframes glass-melt {
+  0% {
+    opacity: 0.92;
+    transform: scale(1) scaleX(1);
+    border-radius: 50%;
+  }
+  48% {
+    opacity: 0.66;
+    transform: scale(1.1) scaleX(1.65);
+    border-radius: 44% 56% 58% 42% / 48% 42% 58% 52%;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38) scaleX(2.8);
+    border-radius: 50%;
+  }
 }
 .glass-action[data-phase='pending'] .glass-action-surface {
   filter: saturate(1.15) brightness(0.97);
@@ -6497,30 +6573,31 @@ input[type='range']:disabled::-webkit-slider-thumb {
 .glass-action-spinner {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  animation: glass-spinner-in 280ms var(--hold-ease) both;
 }
 .glass-action-spinner span {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.28);
   border-top-color: #ffffff;
   animation: spin 0.7s linear infinite;
 }
-.glass-action-check {
-  display: grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
-}
-.glass-action-check svg {
-  width: 13px;
-  height: 13px;
+@keyframes glass-spinner-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .glass-action-label {
   display: inline-flex;
@@ -6529,49 +6606,142 @@ input[type='range']:disabled::-webkit-slider-thumb {
 }
 .glass-action-letter {
   display: inline-block;
-  animation: glass-letter-in 320ms var(--hold-ease) both;
+  animation: glass-letter-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes glass-letter-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-    filter: blur(2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-.glass-action-sweep {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 1;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 6px solid var(--lg-wave-2, #0a6cff);
-  box-shadow:
-    0 0 0 2px var(--lg-wave-3, #5aa9ff),
-    inset 0 0 12px var(--lg-wave-4, #d6e9ff);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  animation: glass-sweep 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes glass-sweep {
   0% {
-    opacity: 0.95;
-    transform: translate(-50%, -50%) scale(0.35);
-    border-width: 10px;
+    opacity: 0;
+    transform: translateY(0.85em) scaleY(0.7);
+    filter: blur(3px);
   }
-  70% {
-    opacity: 0.42;
+  60% {
+    opacity: 1;
+    filter: blur(0);
   }
   100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+/* Success sweep: the page is drawn toward the button and a blue ring wave
+   opens from the button centre across the whole screen. */
+.glass-sweep-layer {
+  position: fixed;
+  z-index: 9999;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.glass-sweep-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.glass-sweep-ring.is-wave-1 {
+  border: 14px solid var(--lg-wave-2, #0a6cff);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--lg-wave-3, #5aa9ff) 90%, transparent),
+    0 0 0 14px color-mix(in srgb, var(--lg-wave-4, #d6e9ff) 70%, transparent),
+    0 0 80px 26px color-mix(in srgb, var(--lg-wave-2, #0a6cff) 55%, transparent);
+  animation: glass-wave-1 1250ms cubic-bezier(0.25, 0.7, 0.3, 1) forwards;
+}
+.glass-sweep-ring.is-wave-2 {
+  border: 9px solid var(--lg-wave-1, #0b3fb8);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lg-wave-3, #5aa9ff) 75%, transparent);
+  animation: glass-wave-2 1350ms cubic-bezier(0.25, 0.7, 0.3, 1) 90ms forwards;
+}
+.glass-sweep-ring.is-wave-3 {
+  border: 5px solid color-mix(in srgb, var(--lg-wave-4, #d6e9ff) 85%, transparent);
+  box-shadow: 0 0 26px var(--lg-wave-3, #5aa9ff);
+  animation: glass-wave-3 1450ms cubic-bezier(0.25, 0.7, 0.3, 1) 180ms forwards;
+}
+@keyframes glass-wave-1 {
+  0% {
+    width: 20px;
+    height: 20px;
+    opacity: 1;
+    border-width: 16px;
+  }
+  70% {
+    opacity: 0.78;
+  }
+  100% {
+    width: 200vmax;
+    height: 200vmax;
     opacity: 0;
-    transform: translate(-50%, -50%) scale(9);
     border-width: 2px;
+  }
+}
+@keyframes glass-wave-2 {
+  0% {
+    width: 12px;
+    height: 12px;
+    opacity: 0.85;
+    border-width: 10px;
+  }
+  75% {
+    opacity: 0.6;
+  }
+  100% {
+    width: 175vmax;
+    height: 175vmax;
+    opacity: 0;
+    border-width: 2px;
+  }
+}
+@keyframes glass-wave-3 {
+  0% {
+    width: 26px;
+    height: 26px;
+    opacity: 0.95;
+    border-width: 6px;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    width: 150vmax;
+    height: 150vmax;
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+.window {
+  --glass-sweep-x: 50%;
+  --glass-sweep-y: 50%;
+}
+.window.is-glass-sweep > .app,
+.window.is-glass-sweep > .titlebar {
+  transform-origin: var(--glass-sweep-x) var(--glass-sweep-y);
+  animation: glass-page-jiggle 1150ms cubic-bezier(0.45, 0, 0.2, 1) both;
+  will-change: transform;
+}
+@keyframes glass-page-jiggle {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.962);
+  }
+  36% {
+    transform: scale(1.005);
+  }
+  52% {
+    transform: scale(0.991);
+  }
+  68% {
+    transform: scale(1.002);
+  }
+  82% {
+    transform: scale(0.997);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -6883,10 +7053,16 @@ input[type='range']:disabled::-webkit-slider-thumb {
 @media (prefers-reduced-motion: reduce) {
   .glass-action,
   .glass-action-letter,
-  .glass-action-sweep,
-  .glass-action-spinner span {
+  .glass-action-melt,
+  .glass-action-spinner,
+  .glass-action-spinner span,
+  .glass-sweep-ring {
     animation: none !important;
     transition: none !important;
+  }
+  .window.is-glass-sweep > .app,
+  .window.is-glass-sweep > .titlebar {
+    animation: none !important;
   }
 }
 

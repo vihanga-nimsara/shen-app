@@ -1,5 +1,5 @@
 import { Check, Music2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Toaster as Sonner, toast as sonner } from 'sonner'
 
 import { GLASS_BLUE_WAVE, GlassActionButton } from '../liquid-glass'
@@ -161,13 +161,22 @@ function DiscordActionToast({
   options: ToastOptions
   phase: 'pending' | 'success'
 }) {
+  // Let the button mount idle for one frame so the droplet splits off and
+  // melts in when the pending state takes over.
+  const [entered, setEntered] = useState(phase === 'success')
+  useEffect(() => {
+    if (phase !== 'pending') return
+    const frame = window.requestAnimationFrame(() => setEntered(true))
+    return () => window.cancelAnimationFrame(frame)
+  }, [phase])
+  const shownPhase = phase === 'pending' && !entered ? 'idle' : phase
   return (
     <div className="flex w-[356px] max-w-[calc(100vw-24px)] flex-col gap-2">
       <GlassActionButton
-        phase={phase}
-        size="md"
+        phase={shownPhase}
+        size="lg"
         material="tinted"
-        className="w-full"
+        className="w-full bg-[#0a6cff] text-white"
         pendingLabel={options.title || 'Starting in Discord'}
         successLabel={options.tag || 'Playing in Discord'}
         sweep={{ from: 'center', colors: GLASS_BLUE_WAVE }}

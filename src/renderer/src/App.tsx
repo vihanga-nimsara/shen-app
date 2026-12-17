@@ -110,14 +110,15 @@ import {
 } from './components/ui/listening-activity'
 import { VitalsWidget, type VitalsRing, type VitalsStat } from './components/ui/vitals-widget'
 import { MinimalStepsCard } from './components/ui/minimal-steps-card'
-import { Alert, AlertAction, AlertDescription } from './components/ui/alert'
+import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from './components/reui/frame'
+import { PlaylistCover } from './components/ui/playlist-cover'
 import { Button } from './components/ui/button'
 import { StackedEmptyState } from './components/ui/stacked-empty-state'
 import { NotificationList, type AppNotification } from './components/ui/notification-list'
 import { SettingDropdown } from './components/ui/setting-dropdown'
 import { GlassIconReveal } from './components/ui/glass-reveal-21st'
 import { HalftoneFlow } from './components/halftone-flow'
-import { Toaster, toast, updateToast } from './components/ui/toast'
+import { Toaster, dismissToast, toast, updateToast } from './components/ui/toast'
 import { TrackHoverCard } from './components/ui/hover-card'
 import { SourceStack } from './components/ui/source-stack'
 import { ContextMeter } from './components/ui/context-meter'
@@ -186,10 +187,10 @@ const SPIKE_SLOTS = 44
 const CONN_SLOTS = 80
 
 const UPDATE_NOTES = [
-  'New Bento layouts for Home stats and About, with support and updates together.',
-  'Sign card and quick menu now open compact ReUI dropdowns anchored to their buttons.',
-  'Discord buttons on tracks use the FoldSend paper-plane action.',
-  'Queue drag ordering, Halftone Flow backgrounds and a working notification centre.'
+  'About now spans the full window and the sign card menu opens inside the sidebar.',
+  'Alerts, dropdowns and popups use ReUI surfaces across the app.',
+  'Every playlist shows its own cover art in the list, detail view and picker.',
+  'Fluid layouts keep every screen usable at smaller windows and zoom levels.'
 ]
 
 const NAV: { id: View; label: string; icon: ReactNode }[] = [
@@ -375,7 +376,9 @@ export default function App() {
     setPlaylists(data.playlists)
     setFavorites(data.favorites)
   }, [])
-  const refreshUser = useCallback(async () => setUser(await getMe()), [])
+  const refreshUser = useCallback(async () => {
+    setUser(await getMe())
+  }, [])
   const refreshStatus = useCallback(async () => {
     const next = await getStatus()
     setStatus(import.meta.env.DEV ? devStatus(next) : next)
@@ -711,6 +714,36 @@ export default function App() {
     window.open(loginUrl(), '_blank')
     setSignedInHint(true)
   }, [])
+
+  // Transient feedback is always a Sonner toast, never an inline alert box.
+  useEffect(() => {
+    if (!error) return
+    toast({ tone: 'error', title: error })
+    setError('')
+  }, [error])
+
+  // Signed-out prompt uses Sonner too, with dismiss and sign-in actions.
+  useEffect(() => {
+    if (user || dismissedAlert || view !== 'home') return
+    const id = toast({
+      tone: 'info',
+      title: 'Sign in with Discord',
+      description: 'Sync your library, playlists and queue across devices.',
+      duration: Infinity,
+      action: {
+        label: 'Sign in',
+        onClick: () => {
+          setDismissedAlert(true)
+          signIn()
+        }
+      },
+      cancel: {
+        label: 'Dismiss',
+        onClick: () => setDismissedAlert(true)
+      }
+    })
+    return () => dismissToast(id)
+  }, [user, dismissedAlert, view, signIn])
 
   const signOut = useCallback(
     () =>
@@ -1464,34 +1497,8 @@ export default function App() {
         </header>
 
         <section className="content" key={view}>
-          {error ? (
-            <div className="banner">
-              <span>{error}</span>
-              <button onClick={() => setError('')}>
-                <X size={13} /> Dismiss
-              </button>
-            </div>
-          ) : null}
-
           {view === 'home' ? (
             <div className="home">
-              {!user && !dismissedAlert ? (
-                <Alert>
-                  <ShieldCheck />
-                  <AlertDescription>
-                    Sign in with Discord to sync your library, playlists and queue.
-                  </AlertDescription>
-                  <AlertAction>
-                    <Button variant="outline" size="sm" onClick={() => setDismissedAlert(true)}>
-                      Dismiss
-                    </Button>
-                    <Button size="sm" onClick={signIn}>
-                      Sign in
-                    </Button>
-                  </AlertAction>
-                </Alert>
-              ) : null}
-
               <div className="home-hero">
                 <div>
                   <h2 className="home-greeting">
@@ -1889,11 +1896,21 @@ export default function App() {
           {view === 'playlists' ? (
             playlist ? (
               <>
-                <div className="section-head">
-                  <button className="btn small" onClick={() => setSelectedPlaylist(null)}>
+                <div className="playlist-detail">
+                  <PlaylistCover playlist={playlist} size="lg" />
+                  <div className="playlist-detail-copy">
+                    <span className="playlist-detail-kicker">Playlist</span>
+                    <h2>{playlist.name}</h2>
+                    <span className="muted">
+                      {playlist.tracks.length} track{playlist.tracks.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <button
+                    className="btn small playlist-detail-back"
+                    onClick={() => setSelectedPlaylist(null)}
+                  >
                     <ArrowLeft size={13} /> All playlists
                   </button>
-                  <span className="muted">{playlist.tracks.length} tracks</span>
                 </div>
                 {renderTrackList(playlist.tracks, 'This playlist is empty.', {
                   playlistId: playlist.id,
@@ -1921,7 +1938,7 @@ export default function App() {
                       className="input"
                       value={playlistUrl}
                       onChange={(e) => setPlaylistUrl(e.target.value)}
-                      placeholder="https://www.youtube.com/playlist?list=…"
+                      placeholder="https://www.youtube.com/playlist?list=."
                       spellCheck={false}
                     />
                     <input
@@ -1979,25 +1996,37 @@ export default function App() {
                   <div className="playlists">
                     {playlists.map((p) => (
                       <div className="playlist-row" key={p.id}>
-                        <div className="meta" onDoubleClick={() => openPlaylist(p.id)}>
-                          <div className="name">{p.name}</div>
-                          <div className="muted">{p.tracks.length} tracks</div>
-                        </div>
-                        <button className="btn small" onClick={() => openPlaylist(p.id)}>
-                          <ListMusic size={13} /> Open
-                        </button>
                         <button
-                          className="btn link danger"
-                          title="Delete playlist"
-                          onClick={() =>
-                            run(async () => {
-                              await deletePlaylist(p.id)
-                              setPlaylists((list) => list.filter((x) => x.id !== p.id))
-                            })
-                          }
+                          type="button"
+                          className="playlist-row-main"
+                          onClick={() => openPlaylist(p.id)}
+                          title={`Open ${p.name}`}
                         >
-                          <Trash2 size={14} />
+                          <PlaylistCover playlist={p} />
+                          <span className="meta">
+                            <span className="name">{p.name}</span>
+                            <span className="muted playlist-row-count">
+                              {p.tracks.length} track{p.tracks.length === 1 ? '' : 's'}
+                            </span>
+                          </span>
                         </button>
+                        <div className="playlist-row-actions">
+                          <button className="btn small" onClick={() => openPlaylist(p.id)}>
+                            <ListMusic size={13} /> Open
+                          </button>
+                          <button
+                            className="btn link danger"
+                            title="Delete playlist"
+                            onClick={() =>
+                              run(async () => {
+                                await deletePlaylist(p.id)
+                                setPlaylists((list) => list.filter((x) => x.id !== p.id))
+                              })
+                            }
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2234,111 +2263,121 @@ export default function App() {
             onClick={(event) => event.stopPropagation()}
             onSubmit={sendFeedback}
           >
-            <div className="feedback-head">
-              <div>
-                <h2>{feedbackKind === 'bug' ? 'Report a bug' : 'Request a feature'}</h2>
-                <p>
-                  {feedbackKind === 'bug'
-                    ? 'What happened, and what did you expect instead?'
-                    : 'What would you like Shen to do?'}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="feedback-close"
-                onClick={closeFeedback}
-                disabled={feedbackBusy}
-                aria-label="Close"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            {feedbackResult?.ok ? (
-              <div className="feedback-done">
-                <ShieldCheck size={18} />
-                <div>
-                  <b>Thanks — message sent.</b>
-                  <p>We read every report.</p>
+            <Frame className="reui-dialog-frame w-full" spacing="sm">
+              <FrameHeader className="feedback-head">
+                <span className="update-badge">
+                  {feedbackKind === 'bug' ? <Bug size={16} /> : <Lightbulb size={16} />}
+                </span>
+                <div className="feedback-head-copy">
+                  <FrameTitle>
+                    {feedbackKind === 'bug' ? 'Report a bug' : 'Request a feature'}
+                  </FrameTitle>
+                  <FrameDescription>
+                    {feedbackKind === 'bug'
+                      ? 'What happened, and what did you expect instead?'
+                      : 'What would you like Shen to do?'}
+                  </FrameDescription>
                 </div>
-              </div>
-            ) : (
-              <>
-                <label className="feedback-field">
-                  <span>Title</span>
-                  <input
-                    autoFocus
-                    required
-                    maxLength={120}
-                    value={feedbackTitle}
-                    onChange={(event) => setFeedbackTitle(event.target.value)}
-                    placeholder={
-                      feedbackKind === 'bug' ? 'Queue stopped updating' : 'Sleep timer for Discord'
-                    }
-                  />
-                </label>
-                <label className="feedback-field">
-                  <span>Details</span>
-                  <textarea
-                    required
-                    rows={5}
-                    maxLength={4000}
-                    value={feedbackBody}
-                    onChange={(event) => setFeedbackBody(event.target.value)}
-                    placeholder="Add the steps, what you saw, and anything else that helps."
-                  />
-                </label>
-                <label className="feedback-field">
-                  <span>
-                    Email <em>optional</em>
-                  </span>
-                  <input
-                    type="email"
-                    value={feedbackEmail}
-                    onChange={(event) => setFeedbackEmail(event.target.value)}
-                    placeholder="you@example.com"
-                  />
-                </label>
+                <button
+                  type="button"
+                  className="reui-dialog-close"
+                  onClick={closeFeedback}
+                  disabled={feedbackBusy}
+                  aria-label="Close"
+                >
+                  <X size={14} />
+                </button>
+              </FrameHeader>
 
-                {feedbackResult && !feedbackResult.ok ? (
-                  <div className="feedback-error">
-                    <span>{feedbackResult.message}</span>
+              <FramePanel className="feedback-panel">
+                {feedbackResult?.ok ? (
+                  <div className="feedback-done">
+                    <ShieldCheck size={18} />
+                    <div>
+                      <b>Thanks - message sent.</b>
+                      <p>We read every report.</p>
+                    </div>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="feedback-fields">
+                    <label className="feedback-field">
+                      <span>Title</span>
+                      <input
+                        autoFocus
+                        required
+                        maxLength={120}
+                        value={feedbackTitle}
+                        onChange={(event) => setFeedbackTitle(event.target.value)}
+                        placeholder={
+                          feedbackKind === 'bug'
+                            ? 'Queue stopped updating'
+                            : 'Sleep timer for Discord'
+                        }
+                      />
+                    </label>
+                    <label className="feedback-field">
+                      <span>Details</span>
+                      <textarea
+                        required
+                        rows={5}
+                        maxLength={4000}
+                        value={feedbackBody}
+                        onChange={(event) => setFeedbackBody(event.target.value)}
+                        placeholder="Add the steps, what you saw, and anything else that helps."
+                      />
+                    </label>
+                    <label className="feedback-field">
+                      <span>
+                        Email <em>optional</em>
+                      </span>
+                      <input
+                        type="email"
+                        value={feedbackEmail}
+                        onChange={(event) => setFeedbackEmail(event.target.value)}
+                        placeholder="you@example.com"
+                      />
+                    </label>
 
-                <div className="feedback-actions">
-                  <span className="muted">Shen v{appVersion}</span>
-                  <div className="feedback-buttons">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={closeFeedback}
-                      disabled={feedbackBusy}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={feedbackBusy || !feedbackTitle.trim() || !feedbackBody.trim()}
-                    >
-                      {feedbackBusy ? <Ring className="row-loader" /> : null} Send
-                    </Button>
+                    {feedbackResult && !feedbackResult.ok ? (
+                      <div className="feedback-error">
+                        <span>{feedbackResult.message}</span>
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              </>
-            )}
+                )}
+              </FramePanel>
 
-            {feedbackResult?.ok ? (
-              <div className="feedback-actions">
+              <FrameFooter className="feedback-actions">
                 <span className="muted">Shen v{appVersion}</span>
                 <div className="feedback-buttons">
-                  <Button variant="outline" size="sm" onClick={closeFeedback}>
-                    Close
-                  </Button>
+                  {feedbackResult?.ok ? (
+                    <Button variant="outline" size="sm" onClick={closeFeedback}>
+                      Close
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={closeFeedback}
+                        disabled={feedbackBusy}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={
+                          feedbackBusy || !feedbackTitle.trim() || !feedbackBody.trim()
+                        }
+                      >
+                        {feedbackBusy ? <Ring className="row-loader" /> : null} Send
+                      </Button>
+                    </>
+                  )}
                 </div>
-              </div>
-            ) : null}
+              </FrameFooter>
+            </Frame>
           </form>
         </div>
       ) : null}
@@ -2352,61 +2391,67 @@ export default function App() {
             aria-label="Notifications"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="notif-center-head">
-              <div>
-                <h2>Notifications</h2>
-                <p>Updates, Discord playback and queue activity.</p>
-              </div>
-              <button
-                type="button"
-                className="feedback-close"
-                onClick={() => setNotificationsOpen(false)}
-                aria-label="Close"
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <div className="notif-center-list">
-              {notifications.length === 0 ? (
-                <div className="empty">Nothing new right now.</div>
-              ) : (
-                notifications.map((item) => (
-                  <div
-                    className={`notif-center-item is-${item.tone ?? 'default'}`}
-                    key={item.id}
-                  >
-                    <span className="notif-center-dot" aria-hidden="true" />
-                    <div className="notif-center-copy">
-                      <div className="notif-center-title">{item.title}</div>
-                      <div className="notif-center-sub">{item.subtitle}</div>
-                    </div>
-                    <span className="notif-center-time">{item.time}</span>
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="notif-center-foot">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setNotificationsOpen(false)
-                  setUpdateOpen(true)
-                }}
-              >
-                <RefreshCw size={13} /> Update Shen
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  setNotificationsOpen(false)
-                  openView('about')
-                }}
-              >
-                <LifeBuoy size={13} /> About &amp; support
-              </button>
-            </div>
+            <Frame className="reui-dialog-frame w-full" spacing="sm">
+              <FrameHeader className="notif-center-head">
+                <div className="notif-center-head-copy">
+                  <FrameTitle>Notifications</FrameTitle>
+                  <FrameDescription>
+                    Updates, Discord playback and queue activity.
+                  </FrameDescription>
+                </div>
+                <button
+                  type="button"
+                  className="reui-dialog-close"
+                  onClick={() => setNotificationsOpen(false)}
+                  aria-label="Close"
+                >
+                  <X size={14} />
+                </button>
+              </FrameHeader>
+              <FramePanel className="notif-center-panel">
+                <div className="notif-center-list">
+                  {notifications.length === 0 ? (
+                    <div className="empty">Nothing new right now.</div>
+                  ) : (
+                    notifications.map((item) => (
+                      <div
+                        className={`notif-center-item is-${item.tone ?? 'default'}`}
+                        key={item.id}
+                      >
+                        <span className="notif-center-dot" aria-hidden="true" />
+                        <div className="notif-center-copy">
+                          <div className="notif-center-title">{item.title}</div>
+                          <div className="notif-center-sub">{item.subtitle}</div>
+                        </div>
+                        <span className="notif-center-time">{item.time}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </FramePanel>
+              <FrameFooter className="notif-center-foot">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setNotificationsOpen(false)
+                    setUpdateOpen(true)
+                  }}
+                >
+                  <RefreshCw size={13} /> Update Shen
+                </button>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    setNotificationsOpen(false)
+                    openView('about')
+                  }}
+                >
+                  <LifeBuoy size={13} /> About &amp; support
+                </button>
+              </FrameFooter>
+            </Frame>
           </div>
         </div>
       ) : null}
@@ -2496,6 +2541,8 @@ function TrackRow({
   note?: string
 }) {
   const art = coverUrl(track)
+  const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false)
+  const playlistPickerRef = useRef<HTMLSpanElement>(null)
   return (
     <div
       className={`row${active ? ' active' : ''}${playing ? ' playing' : ''}${onReorder ? ' is-sortable' : ''}`}
@@ -2593,21 +2640,46 @@ function TrackRow({
           </button>
         ) : null}
         {onAddToPlaylist && playlists && playlists.length > 0 ? (
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) onAddToPlaylist(e.target.value)
-            }}
-            title="Add to playlist"
-            className="select compact"
-          >
-            <option value="">+ Playlist</option>
-            {playlists.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <span className="row-playlist-picker" ref={playlistPickerRef}>
+            <button
+              type="button"
+              className={`btn link${playlistMenuOpen ? ' is-open' : ''}`}
+              onClick={() => setPlaylistMenuOpen((value) => !value)}
+              title="Add to playlist"
+              aria-haspopup="menu"
+              aria-expanded={playlistMenuOpen}
+            >
+              <ListMusic size={14} />
+            </button>
+            <AnchoredMenu
+              open={playlistMenuOpen}
+              anchorRef={playlistPickerRef}
+              placement="bottom-start"
+              label="Add to playlist"
+              onClose={() => setPlaylistMenuOpen(false)}
+              className="reui-menu--playlist"
+            >
+              <div className="reui-menu-label">Add to playlist</div>
+              {playlists.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="menuitem"
+                  className="reui-menu-item reui-menu-item--playlist"
+                  onClick={() => {
+                    setPlaylistMenuOpen(false)
+                    onAddToPlaylist(p.id)
+                  }}
+                >
+                  <PlaylistCover playlist={p} size="xs" />
+                  <span className="reui-menu-copy">
+                    <span className="reui-menu-item-name">{p.name}</span>
+                    <small>{p.tracks.length} tracks</small>
+                  </span>
+                </button>
+              ))}
+            </AnchoredMenu>
+          </span>
         ) : null}
         {onDiscord ? (
           <FoldSend

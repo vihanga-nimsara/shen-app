@@ -113,15 +113,15 @@ export function AboutFitnessBento({
     'bg-[#161616] border border-white/[0.06] text-[#D4D4D4] hover:border-white/[0.14]'
 
   return (
-    <div className="w-full flex justify-center py-1 px-1 sm:px-0">
-      <div className="w-full max-w-[730px] flex flex-col gap-[12px]">
+    <div className="w-full py-1">
+      <div className="w-full flex flex-col gap-[12px]">
         {/* Top Hero Bento Card */}
         <section
           aria-label="About Shen"
           className={`relative w-full min-h-0 md:min-h-[276px] rounded-[16px] overflow-hidden flex flex-col md:flex-row items-center justify-between ${cardSurface}`}
         >
-          <div className="w-full md:w-[54%] px-5 py-7 sm:px-7 md:py-0 md:pl-[40px] md:pr-[20px] flex flex-col items-center md:items-start text-center md:text-left z-10">
-            <h2 className={`text-[25px] font-bold leading-[1.16] tracking-[-0.025em] ${headingColor}`}>
+          <div className="w-full md:flex-1 md:w-auto min-w-0 px-5 py-7 sm:px-7 md:py-0 md:pl-[40px] md:pr-[20px] flex flex-col items-center md:items-start text-center md:text-left z-10">
+            <h2 className={`text-[22px] sm:text-[25px] font-bold leading-[1.16] tracking-[-0.025em] ${headingColor}`}>
               A desktop music companion
               <br />
               for Shen on Discord
@@ -178,7 +178,7 @@ export function AboutFitnessBento({
 
           {/* Right Embedded Metrics Chart Card */}
           <div
-            className="relative w-full md:w-[42%] max-w-[300px] h-[220px] md:h-[244px] mt-0 md:mt-[32px] self-end rounded-t-[16px] md:rounded-tl-[16px] md:rounded-tr-none overflow-hidden shrink-0"
+            className="relative w-full md:w-[42%] md:max-w-[520px] md:min-w-[300px] h-[220px] md:h-[244px] mt-0 md:mt-[32px] self-end rounded-t-[16px] md:rounded-tl-[16px] md:rounded-tr-none overflow-hidden shrink-0"
             style={{
               background: 'linear-gradient(180deg, #212121 0%, #181818 62%, #121212 96%)'
             }}
@@ -221,6 +221,7 @@ export function AboutFitnessBento({
 
               <svg
                 viewBox="0 0 300 175"
+                preserveAspectRatio="none"
                 className="absolute inset-0 w-full h-full overflow-visible"
                 fill="none"
                 role="img"
@@ -241,11 +242,20 @@ export function AboutFitnessBento({
                   strokeWidth="2.1"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
                   filter={`url(#${glowFilterId})`}
                 />
-                <circle cx="266" cy="45" r="8" fill="#9EF600" fillOpacity="0.22" />
-                <circle cx="266" cy="45" r="3.4" fill="#B5FF1A" />
               </svg>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute w-[16px] h-[16px] rounded-full bg-[#9EF600]/20"
+                style={{ left: 'calc(88.67% - 8px)', top: 'calc(25.71% - 8px)' }}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute w-[7px] h-[7px] rounded-full bg-[#B5FF1A]"
+                style={{ left: 'calc(88.67% - 3.5px)', top: 'calc(25.71% - 3.5px)' }}
+              />
             </div>
           </div>
         </section>
@@ -254,7 +264,7 @@ export function AboutFitnessBento({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-[12px]">
           <section
             aria-label="Your library"
-            className={`w-full h-auto md:h-[406px] rounded-[16px] px-5 sm:px-[33px] pt-6 sm:pt-[36px] pb-6 sm:pb-[36px] flex flex-col items-center ${cardSurface}`}
+            className={`w-full h-full min-h-[320px] md:min-h-[406px] rounded-[16px] px-5 sm:px-[33px] pt-6 sm:pt-[36px] pb-6 sm:pb-[36px] flex flex-col items-center ${cardSurface}`}
           >
             <h2 className={`text-[24px] font-bold leading-[1.2] tracking-[-0.025em] text-center ${headingColor}`}>
               Your library at a glance
@@ -265,7 +275,7 @@ export function AboutFitnessBento({
               Everything you save stays with you on this device.
             </p>
 
-            <div className="mt-[20px] sm:mt-[24px] w-full max-w-[320px] md:max-w-[298px] h-[244px] rounded-[16px] border border-white/[0.05] px-4 sm:px-[24px] pt-[22px] pb-[20px] flex flex-col justify-between"
+            <div className="mt-[20px] sm:mt-[24px] w-full max-w-[360px] h-[244px] rounded-[16px] border border-white/[0.05] px-4 sm:px-[24px] pt-[22px] pb-[20px] flex flex-col justify-between"
               style={{ background: 'linear-gradient(180deg, #232323 0%, #1B1B1B 100%)' }}
             >
               <div className="flex items-center justify-between">
@@ -306,11 +316,11 @@ export function AboutFitnessBento({
             </div>
           </section>
 
-          <div className="flex flex-col gap-[12px]">
+          <div className="flex flex-col gap-[12px] h-full">
             {/* Shen on Discord with rings + badges */}
             <section
               aria-label="Shen on Discord"
-              className={`w-full min-h-[200px] rounded-[16px] flex flex-col items-center pt-[20px] pb-3 relative overflow-hidden ${cardSurface}`}
+              className={`w-full flex-1 min-h-[200px] rounded-[16px] flex flex-col items-center pt-[20px] pb-3 relative overflow-hidden ${cardSurface}`}
             >
               <h2 className={`text-[22px] font-bold leading-[1.2] tracking-[-0.025em] text-center ${headingColor}`}>
                 Shen on Discord
@@ -344,7 +354,7 @@ export function AboutFitnessBento({
             {/* Always something new */}
             <section
               aria-label="Always something new"
-              className={`relative w-full min-h-[91px] py-4 rounded-[16px] flex items-center justify-center px-6 ${cardSurface}`}
+              className={`relative w-full min-h-[91px] py-4 rounded-[16px] flex items-center justify-center px-14 sm:px-16 ${cardSurface}`}
             >
               <SparkleIcon className="absolute top-[13px] left-[22px] w-[22px] h-[28px]" />
               <h2 className={`text-[22px] font-bold leading-[1.2] tracking-[-0.025em] text-center ${headingColor}`}>
@@ -356,7 +366,7 @@ export function AboutFitnessBento({
             {/* Support buttons */}
             <section
               aria-label="Support"
-              className={`w-full min-h-[91px] rounded-[16px] px-[18px] py-3 flex items-center justify-between gap-[10px] ${cardSurface}`}
+              className={`w-full min-h-[91px] rounded-[16px] px-[18px] py-3 flex flex-wrap items-center justify-between gap-[10px] ${cardSurface}`}
             >
               <h2 className={`text-[15px] font-bold leading-[1.2] tracking-[-0.01em] text-left ${headingColor}`}>
                 Need

@@ -2,6 +2,7 @@ import { ArrowDownToLine, Check, Download, RefreshCw, Sparkles, X } from 'lucide
 import type { UpdateStatus } from '../../../../shared/update-types'
 
 import { Badge } from '../reui/badge'
+import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from '../reui/frame'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './base/accordion'
 
 function stateCopy(update: UpdateStatus) {
@@ -108,84 +109,88 @@ export function UpdateDialog({
         aria-label="Shen update"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="update-head">
-          <span className="update-badge">
-            {ready ? <Check size={16} /> : <ArrowDownToLine size={16} />}
-          </span>
-          <div className="update-head-copy">
-            <h2>{ready ? 'Ready to install' : `Shen ${version}`}</h2>
-            <p>{stateCopy(update)}</p>
-          </div>
-          <button type="button" className="update-close" onClick={onClose} aria-label="Close">
-            <X size={14} />
-          </button>
-        </div>
-
-        <div className="update-whats">
-          <div className="update-whats-title">What's new</div>
-          <ul>
-            {notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="update-steps">
-          <Accordion
-            key={update.state}
-            type="single"
-            collapsible
-            defaultValue={activeValue}
-          >
-            {steps.map((step) => (
-              <AccordionItem key={step.value} value={step.value} className="update-step">
-                <AccordionTrigger className="update-step-trigger hover:no-underline">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="update-step-icon">{step.icon}</span>
-                    <span className="update-step-title">{step.title}</span>
-                    <Badge
-                      variant={step.value === activeValue ? status.variant : 'secondary'}
-                      size="sm"
-                    >
-                      {step.badge}
-                    </Badge>
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="update-step-content">
-                  {step.body}
-                  {step.value === 'download' && (update.state === 'downloading' || ready) ? (
-                    <div className="update-progress mt-2">
-                      <span style={{ width: `${ready ? 100 : percent}%` }} />
-                    </div>
-                  ) : null}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-
-        <div className="update-foot">
-          <span>
-            {update.state === 'downloaded'
-              ? 'Restart to apply the update.'
-              : 'Updates install when Shen restarts.'}
-          </span>
-          <div className="flex gap-2">
-            <button type="button" className="btn" onClick={onClose}>
-              Later
+        <Frame className="w-full" spacing="sm">
+          <FrameHeader className="update-head">
+            <span className="update-badge">
+              {ready ? <Check size={16} /> : <ArrowDownToLine size={16} />}
+            </span>
+            <div className="update-head-copy">
+              <FrameTitle>{ready ? 'Ready to install' : `Shen ${version}`}</FrameTitle>
+              <FrameDescription>{stateCopy(update)}</FrameDescription>
+            </div>
+            <button type="button" className="update-close" onClick={onClose} aria-label="Close">
+              <X size={14} />
             </button>
-            {ready ? (
-              <button type="button" className="btn primary" onClick={onInstall}>
-                <RefreshCw size={13} /> Restart and install
+          </FrameHeader>
+
+          <FramePanel className="update-panel">
+            <div className="update-whats">
+              <div className="update-whats-title">What's new</div>
+              <ul>
+                {notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="update-steps">
+              <Accordion
+                key={update.state}
+                type="single"
+                collapsible
+                defaultValue={activeValue}
+              >
+                {steps.map((step) => (
+                  <AccordionItem key={step.value} value={step.value} className="update-step">
+                    <AccordionTrigger className="update-step-trigger hover:no-underline">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="update-step-icon">{step.icon}</span>
+                        <span className="update-step-title">{step.title}</span>
+                        <Badge
+                          variant={step.value === activeValue ? status.variant : 'secondary'}
+                          size="sm"
+                        >
+                          {step.badge}
+                        </Badge>
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent className="update-step-content">
+                      {step.body}
+                      {step.value === 'download' && (update.state === 'downloading' || ready) ? (
+                        <div className="update-progress mt-2">
+                          <span style={{ width: `${ready ? 100 : percent}%` }} />
+                        </div>
+                      ) : null}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </div>
+          </FramePanel>
+
+          <FrameFooter className="update-foot">
+            <span>
+              {update.state === 'downloaded'
+                ? 'Restart to apply the update.'
+                : 'Updates install when Shen restarts.'}
+            </span>
+            <div className="flex gap-2">
+              <button type="button" className="btn" onClick={onClose}>
+                Later
               </button>
-            ) : (
-              <button type="button" className="btn primary" onClick={onCheck} disabled={busy}>
-                {busy ? <span className="spinner small" /> : <ArrowDownToLine size={13} />}
-                {busy ? 'Working…' : 'Update now'}
-              </button>
-            )}
-          </div>
-        </div>
+              {ready ? (
+                <button type="button" className="btn primary" onClick={onInstall}>
+                  <RefreshCw size={13} /> Restart and install
+                </button>
+              ) : (
+                <button type="button" className="btn primary" onClick={onCheck} disabled={busy}>
+                  {busy ? <span className="spinner small" /> : <ArrowDownToLine size={13} />}
+                  {busy ? 'Working...' : 'Update now'}
+                </button>
+              )}
+            </div>
+          </FrameFooter>
+        </Frame>
       </div>
     </div>
   )

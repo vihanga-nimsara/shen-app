@@ -1,4 +1,3 @@
-import { cloneElement, useRef, useState, type ReactElement } from 'react'
 import {
   Bell,
   CircleUserRound,
@@ -8,13 +7,23 @@ import {
   RefreshCw,
   Settings
 } from 'lucide-react'
+import { useLayoutEffect, useState, type CSSProperties, type ReactElement } from 'react'
 
 import type { User } from '../../api'
-import { AnchoredMenu } from './anchored-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from './dropdown-menu'
 
 /**
- * Sign-card menu in the ReUI dropdown-menu-1 shape: grouped items with a label
- * and separators, anchored to the right of the account card.
+ * Sign-card menu built from the ReUI c-dropdown-menu-1 blocks: grouped items
+ * with labels and separators, opening above the account card inside the
+ * sidebar column.
  */
 export function ProfileMenu({
   user,
@@ -37,36 +46,73 @@ export function ProfileMenu({
   onSupport: () => void
   onSignOut: () => void
 }) {
-  const wrapRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const [positionerStyle, setPositionerStyle] = useState<CSSProperties | undefined>(undefined)
 
-  const close = () => setOpen(false)
-  const run = (action: () => void) => {
-    close()
-    action()
-  }
-
-  const triggerNode = cloneElement(
-    trigger,
-    {
-      onClick: () => setOpen((value) => !value),
-      className: `${(trigger.props as { className?: string }).className ?? ''}${open ? ' is-open' : ''}`,
-      'aria-haspopup': 'menu',
-      'aria-expanded': open
-    } as Partial<typeof trigger.props>
-  )
+  // Keep the ReUI menu inside the sidebar column at every interface scale.
+  // The Base UI positioner normally drifts under CSS zoom, so we measure the
+  // trigger and place the portal ourselves while Base UI handles the menu.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPositionerStyle(undefined)
+      return
+    }
+    const place = () => {
+      const anchor = document.querySelector('.account-card') as HTMLElement | null
+      if (!anchor) return
+      const rect = anchor.getBoundingClientRect()
+      const rawZoom = parseFloat(
+        getComputedStyle(document.documentElement).zoom ||
+          document.documentElement.style.zoom ||
+          '1'
+      )
+      const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
+      const viewportW = window.innerWidth / zoom
+      const sidebar = anchor.closest('.sidebar') as HTMLElement | null
+      const sidebarRect = sidebar ? sidebar.getBoundingClientRect() : null
+      const sidebarW = sidebarRect ? sidebarRect.width / zoom : rect.width / zoom
+      const fitsSidebar = sidebarW >= 180
+      const width = fitsSidebar
+        ? Math.min(sidebarW, Math.max(160, viewportW - 16))
+        : Math.min(232, Math.max(160, viewportW - 16))
+      const sidebarLeft = sidebarRect ? sidebarRect.left / zoom : rect.left / zoom
+      const left = fitsSidebar
+        ? Math.min(Math.max(4, sidebarLeft), Math.max(4, viewportW - width - 4))
+        : Math.min(Math.max(4, rect.right / zoom + 8), Math.max(4, viewportW - width - 4))
+      const gap = 8
+      const availableTop = Math.max(140, rect.top / zoom - gap - 12)
+      setPositionerStyle({
+        position: 'fixed',
+        left: `${left}px`,
+        bottom: `${(window.innerHeight - rect.top) / zoom + gap}px`,
+        top: 'auto',
+        right: 'auto',
+        transform: 'none',
+        width: `${width}px`,
+        maxHeight: `${availableTop}px`,
+        overflowY: 'auto',
+        zIndex: 90
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open])
 
   return (
-    <div className="account-menu-root" ref={wrapRef}>
-      {triggerNode}
-      <AnchoredMenu
-        open={open}
-        anchorRef={wrapRef}
-        anchorSelector=".account-card"
-        placement="right-end"
-        label="Account menu"
-        onClose={close}
-        className="reui-menu--wide"
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger render={trigger} />
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        positionerClassName="account-dropdown-positioner"
+        positionerStyle={positionerStyle}
+        className="account-dropdown-menu"
       >
         <div className="reui-menu-head">
           <span className="reui-menu-avatar">
@@ -90,81 +136,52 @@ export function ProfileMenu({
           </span>
         </div>
 
-        <div className="reui-menu-sep" />
+        <DropdownMenuSeparator />
 
-        <div className="reui-menu-label">My Account</div>
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item"
-          onClick={() => run(onProfile)}
-        >
-          <CircleUserRound size={15} />
-          <span>Profile</span>
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item"
-          onClick={() => run(onNowPlaying)}
-        >
-          <Radio size={15} />
-          <span>Now Playing</span>
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item"
-          onClick={() => run(onSettings)}
-        >
-          <Settings size={15} />
-          <span>Settings</span>
-        </button>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuItem onClick={onProfile}>
+            <CircleUserRound size={15} />
+            <span>Profile</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onNowPlaying}>
+            <Radio size={15} />
+            <span>Now Playing</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onSettings}>
+            <Settings size={15} />
+            <span>Settings</span>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
 
-        <div className="reui-menu-sep" />
+        <DropdownMenuSeparator />
 
-        <div className="reui-menu-label">App</div>
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item"
-          onClick={() => run(onUpdate)}
-        >
-          <RefreshCw size={15} />
-          <span>Update Shen</span>
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item"
-          onClick={() => run(onNotifications)}
-        >
-          <Bell size={15} />
-          <span>Notification centre</span>
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item"
-          onClick={() => run(onSupport)}
-        >
-          <LifeBuoy size={15} />
-          <span>About &amp; support</span>
-        </button>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>App</DropdownMenuLabel>
+          <DropdownMenuItem onClick={onUpdate}>
+            <RefreshCw size={15} />
+            <span>Update Shen</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onNotifications}>
+            <Bell size={15} />
+            <span>Notification centre</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onSupport}>
+            <LifeBuoy size={15} />
+            <span>About &amp; support</span>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
 
-        <div className="reui-menu-sep" />
+        <DropdownMenuSeparator />
 
-        <button
-          type="button"
-          role="menuitem"
-          className="reui-menu-item is-danger"
-          onClick={() => run(onSignOut)}
-        >
-          <LogOut size={15} />
-          <span>Sign out</span>
-        </button>
-      </AnchoredMenu>
-    </div>
+        <DropdownMenuGroup>
+          <DropdownMenuItem variant="destructive" onClick={onSignOut}>
+            <LogOut size={15} />
+            <span>Sign out</span>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

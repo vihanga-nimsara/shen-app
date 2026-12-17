@@ -19,7 +19,7 @@ export function AnchoredMenu({
   open: boolean
   anchorRef: RefObject<HTMLElement | null>
   anchorSelector?: string
-  placement?: 'right-end' | 'bottom-start'
+  placement?: 'right-end' | 'bottom-start' | 'top-start'
   label: string
   onClose: () => void
   className?: string
@@ -46,19 +46,60 @@ export function AnchoredMenu({
           '1'
       )
       const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
+      const viewportW = window.innerWidth / zoom
+      const viewportH = window.innerHeight / zoom
+      const anchorLeft = rect.left / zoom
+      const menuWidth = menuRef.current?.offsetWidth || 248
+
       if (placement === 'right-end') {
         setStyle({
           position: 'fixed',
           left: `${rect.right / zoom + 6}px`,
           bottom: `${(window.innerHeight - rect.bottom) / zoom}px`
         })
-      } else {
+        return
+      }
+
+      if (placement === 'top-start') {
+        // Open above the trigger inside the sidebar column. The panel shares the
+        // sidebar width so it never spills over the main app content, and it
+        // scrolls when the window is short.
+        const gap = 8
+        const sidebar = root.closest('.sidebar') as HTMLElement | null
+        const sidebarRect = sidebar ? sidebar.getBoundingClientRect() : null
+        const sidebarW = sidebarRect ? sidebarRect.width / zoom : rect.width / zoom
+        const sidebarLeft = sidebarRect ? sidebarRect.left / zoom : anchorLeft
+        const fitsSidebar = sidebarW >= 180
+        const width = fitsSidebar
+          ? Math.min(sidebarW, Math.max(160, viewportW - 16))
+          : Math.min(232, Math.max(160, viewportW - 16))
+        const left = fitsSidebar
+          ? Math.min(Math.max(8, sidebarLeft), Math.max(8, viewportW - width - 8))
+          : Math.min(Math.max(8, rect.right / zoom + gap), Math.max(8, viewportW - width - 8))
+        const maxHeight = Math.max(140, rect.top / zoom - gap - 12)
         setStyle({
           position: 'fixed',
-          left: `${rect.left / zoom}px`,
-          top: `${rect.bottom / zoom + 6}px`
+          left: `${left}px`,
+          bottom: `${viewportH - rect.top / zoom + gap}px`,
+          width: `${width}px`,
+          maxHeight: `${maxHeight}px`,
+          overflowY: 'auto'
         })
+        return
       }
+
+      const top = rect.bottom / zoom + 6
+      const left = Math.min(
+        Math.max(8, anchorLeft),
+        Math.max(8, viewportW - menuWidth - 8)
+      )
+      setStyle({
+        position: 'fixed',
+        left: `${left}px`,
+        top: `${top}px`,
+        maxHeight: `${Math.max(140, viewportH - top - 12)}px`,
+        overflowY: 'auto'
+      })
     }
 
     place()

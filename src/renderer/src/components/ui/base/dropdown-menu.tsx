@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, HTMLAttributes, ReactElement } from 'react'
+import { forwardRef, type CSSProperties, type HTMLAttributes, type ReactElement } from 'react'
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 
 import { cn } from '@/lib/utils'
@@ -122,18 +122,17 @@ function DropdownMenuSub(props: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />
 }
 
-function DropdownMenuSubTrigger({
-  className,
-  inset,
-  children,
-  ...props
-}: MenuPrimitive.SubmenuTrigger.Props & { inset?: boolean }) {
+const DropdownMenuSubTrigger = forwardRef<
+  HTMLDivElement,
+  MenuPrimitive.SubmenuTrigger.Props & { inset?: boolean }
+>(function DropdownMenuSubTrigger({ className, inset, children, ...props }, ref) {
   return (
     <MenuPrimitive.SubmenuTrigger
+      ref={ref}
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -153,7 +152,7 @@ function DropdownMenuSubTrigger({
       </svg>
     </MenuPrimitive.SubmenuTrigger>
   )
-}
+})
 
 function DropdownMenuPortal(props: MenuPrimitive.Portal.Props) {
   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
@@ -165,12 +164,18 @@ function DropdownMenuSubContent({
   alignOffset = 0,
   side = 'right',
   sideOffset = 4,
+  positionerClassName,
+  positionerStyle,
   ...props
 }: MenuPrimitive.Popup.Props &
-  Pick<MenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+  Pick<MenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+    positionerClassName?: string
+    positionerStyle?: CSSProperties
+  }) {
   return (
     <MenuPrimitive.Positioner
-      className="isolate z-50 outline-none"
+      className={cn('isolate z-50 outline-none', positionerClassName)}
+      style={positionerStyle}
       align={align}
       alignOffset={alignOffset}
       side={side}

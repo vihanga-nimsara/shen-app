@@ -1,49 +1,31 @@
-import {
-  Bell,
-  CircleUserRound,
-  LifeBuoy,
-  LogOut,
-  Radio,
-  RefreshCw,
-  Settings
-} from 'lucide-react'
+import { CircleUserRound, LogOut, Radio, Settings } from 'lucide-react'
 import { useLayoutEffect, useState, type CSSProperties, type ReactElement } from 'react'
 
-import type { User } from '../../api'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from './dropdown-menu'
 
 /**
- * Sign-card menu built from the ReUI c-dropdown-menu-1 blocks: grouped items
- * with labels and separators, opening above the account card inside the
- * sidebar column.
+ * Sign-card menu built from the compact ReUI c-dropdown-menu-3 block: three
+ * action items, a hairline separator and a destructive sign out. No header or
+ * section labels, so the menu stays small and opens above the account card.
  */
 export function ProfileMenu({
-  user,
   trigger,
   onProfile,
   onNowPlaying,
   onSettings,
-  onUpdate,
-  onNotifications,
-  onSupport,
   onSignOut
 }: {
-  user: User
   trigger: ReactElement
   onProfile: () => void
   onNowPlaying: () => void
   onSettings: () => void
-  onUpdate: () => void
-  onNotifications: () => void
-  onSupport: () => void
   onSignOut: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -73,11 +55,12 @@ export function ProfileMenu({
       const sidebarW = sidebarRect ? sidebarRect.width / zoom : rect.width / zoom
       const fitsSidebar = sidebarW >= 180
       const width = fitsSidebar
-        ? Math.min(sidebarW, Math.max(160, viewportW - 16))
-        : Math.min(232, Math.max(160, viewportW - 16))
+        ? Math.min(224, Math.max(184, sidebarW - 8))
+        : Math.min(224, Math.max(168, viewportW - 16))
       const sidebarLeft = sidebarRect ? sidebarRect.left / zoom : rect.left / zoom
+      const sidebarPad = Math.max(0, (sidebarW - width) / 2)
       const left = fitsSidebar
-        ? Math.min(Math.max(4, sidebarLeft), Math.max(4, viewportW - width - 4))
+        ? Math.min(Math.max(4, sidebarLeft + sidebarPad), Math.max(4, viewportW - width - 4))
         : Math.min(Math.max(4, rect.right / zoom + 8), Math.max(4, viewportW - width - 4))
       const gap = 8
       const availableTop = Math.max(140, rect.top / zoom - gap - 12)
@@ -112,34 +95,9 @@ export function ProfileMenu({
         sideOffset={8}
         positionerClassName="account-dropdown-positioner"
         positionerStyle={positionerStyle}
-        className="account-dropdown-menu"
+        className="account-dropdown-menu profile-menu"
       >
-        <div className="reui-menu-head">
-          <span className="reui-menu-avatar">
-            {user.avatar ? (
-              <img
-                src={user.avatar}
-                alt=""
-                onError={(event) => {
-                  event.currentTarget.style.visibility = 'hidden'
-                }}
-              />
-            ) : (
-              (user.global_name || user.username || 'S').slice(0, 1).toUpperCase()
-            )}
-          </span>
-          <span className="reui-menu-head-copy">
-            <strong>{user.global_name || user.username || 'Shen user'}</strong>
-            <span>
-              {user.username ? `@${user.username}` : 'Signed in with Discord'}
-            </span>
-          </span>
-        </div>
-
-        <DropdownMenuSeparator />
-
         <DropdownMenuGroup>
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuItem onClick={onProfile}>
             <CircleUserRound size={15} />
             <span>Profile</span>
@@ -156,30 +114,10 @@ export function ProfileMenu({
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>App</DropdownMenuLabel>
-          <DropdownMenuItem onClick={onUpdate}>
-            <RefreshCw size={15} />
-            <span>Update Shen</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onNotifications}>
-            <Bell size={15} />
-            <span>Notification centre</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onSupport}>
-            <LifeBuoy size={15} />
-            <span>About &amp; support</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive" onClick={onSignOut}>
-            <LogOut size={15} />
-            <span>Sign out</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <DropdownMenuItem variant="destructive" onClick={onSignOut}>
+          <LogOut size={15} />
+          <span>Sign out</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -1,8 +1,10 @@
 ﻿import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactNode
 } from 'react'
@@ -50,7 +52,7 @@ import {
   MemoryStick,
   ArrowDownToLine,
   ArrowUpFromLine,
-  Bell,
+  Bookmark,
   Check,
   Copy,
   GripVertical,
@@ -114,11 +116,27 @@ import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTit
 import { PlaylistCover } from './components/ui/playlist-cover'
 import { Button } from './components/ui/button'
 import { StackedEmptyState } from './components/ui/stacked-empty-state'
-import { NotificationList, type AppNotification } from './components/ui/notification-list'
+import {
+  IllosNotificationsPopover,
+  type InboxNotification
+} from './components/ui/illos-notifications-popover'
 import { SettingDropdown } from './components/ui/setting-dropdown'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger
+} from './components/ui/dropdown-menu'
 import { GlassIconReveal } from './components/ui/glass-reveal-21st'
 import { HalftoneFlow } from './components/halftone-flow'
-import { Toaster, dismissToast, toast, updateToast } from './components/ui/toast'
+import { Toaster, dismissToast, promiseToast, toast, updateToast } from './components/ui/toast'
 import { TrackHoverCard } from './components/ui/hover-card'
 import { SourceStack } from './components/ui/source-stack'
 import { ContextMeter } from './components/ui/context-meter'
@@ -187,10 +205,10 @@ const SPIKE_SLOTS = 44
 const CONN_SLOTS = 80
 
 const UPDATE_NOTES = [
-  'About now spans the full window and the sign card menu opens inside the sidebar.',
-  'Alerts, dropdowns and popups use ReUI surfaces across the app.',
-  'Every playlist shows its own cover art in the list, detail view and picker.',
-  'Fluid layouts keep every screen usable at smaller windows and zoom levels.'
+  'The sign card menu is compact, and the titlebar menu has nested Appearance and Shen submenus.',
+  'Notifications now live in the bell popover with a caught-up inbox and mark-all-read.',
+  'Song actions and Discord starts use ReUI Sonner alerts, with the liquid-glass sweep when playback begins.',
+  'Status loads with a skeleton that mirrors the live cards, and controls are roomier with 5px artwork corners.'
 ]
 
 const NAV: { id: View; label: string; icon: ReactNode }[] = [
@@ -244,7 +262,6 @@ export default function App() {
     result: AddUrlResult
     createdId?: string
   } | null>(null)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [background, setBackground] = useState<'aurora' | 'halftone'>(() =>
     localStorage.getItem('shen-background') === 'halftone' ? 'halftone' : 'aurora'
   )
@@ -290,6 +307,11 @@ export default function App() {
     const stored = localStorage.getItem('shen-theme')
     return stored === 'light' || stored === 'system' ? stored : 'dark'
   })
+  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>(() => {
+    const stored = localStorage.getItem('shen-theme')
+    const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches
+    return stored === 'light' || (stored === 'system' && prefersLight) ? 'light' : 'dark'
+  })
   const [scale, setScale] = useState<number>(() => {
     const stored = Number(localStorage.getItem('shen-scale'))
     return SCALES.includes(stored) ? stored : 100
@@ -300,19 +322,111 @@ export default function App() {
   })
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('shen-sidebar') !== 'closed')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [submenu, setSubmenu] = useState<'appearance' | 'shen' | null>(null)
+  const [menuPositioner, setMenuPositioner] = useState<CSSProperties | undefined>(undefined)
+  const [submenuPositioner, setSubmenuPositioner] = useState<CSSProperties | undefined>(undefined)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const appearanceTriggerRef = useRef<HTMLDivElement>(null)
+  const shenTriggerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     localStorage.setItem('shen-sidebar', sidebarOpen ? 'open' : 'closed')
   }, [sidebarOpen])
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false)
+  // Place the titlebar hamburger and its submenus ourselves so Base UI stays
+  // anchored under the app's CSS interface scale.
+  useLayoutEffect(() => {
+    if (!menuOpen) {
+      setMenuPositioner(undefined)
+      setSubmenu(null)
+      setSubmenuPositioner(undefined)
+      return
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const place = () => {
+      const anchor = menuButtonRef.current
+      if (!anchor) return
+      const rect = anchor.getBoundingClientRect()
+      const rawZoom = parseFloat(
+        getComputedStyle(document.documentElement).zoom ||
+          document.documentElement.style.zoom ||
+          '1'
+      )
+      const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
+      const viewportW = window.innerWidth / zoom
+      const viewportH = window.innerHeight / zoom
+      const width = Math.min(228, Math.max(184, viewportW - 16))
+      const left = Math.min(Math.max(8, rect.left / zoom), Math.max(8, viewportW - width - 8))
+      const top = rect.bottom / zoom + 6
+      setMenuPositioner({
+        position: 'fixed',
+        top: `${top}px`,
+        left: `${left}px`,
+        right: 'auto',
+        bottom: 'auto',
+        transform: 'none',
+        width: `${width}px`,
+        maxHeight: `${Math.max(140, viewportH - top - 8)}px`,
+        overflowY: 'auto',
+        zIndex: 90
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
   }, [menuOpen])
+
+  useLayoutEffect(() => {
+    if (!menuOpen || !submenu) {
+      setSubmenuPositioner(undefined)
+      return
+    }
+    const place = () => {
+      const trigger = submenu === 'appearance' ? appearanceTriggerRef.current : shenTriggerRef.current
+      if (!trigger) return
+      const rect = trigger.getBoundingClientRect()
+      const rawZoom = parseFloat(
+        getComputedStyle(document.documentElement).zoom ||
+          document.documentElement.style.zoom ||
+          '1'
+      )
+      const zoom = Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1
+      const viewportW = window.innerWidth / zoom
+      const viewportH = window.innerHeight / zoom
+      const width = Math.min(218, Math.max(184, viewportW - 16))
+      const gap = 6
+      const estimatedHeight = submenu === 'appearance' ? 330 : 110
+      const rightLeft = rect.right / zoom + gap
+      const left = rightLeft + width <= viewportW - 8
+        ? rightLeft
+        : Math.max(8, rect.left / zoom - width - gap)
+      const top = Math.min(
+        Math.max(8, rect.top / zoom - 6),
+        Math.max(8, viewportH - estimatedHeight - 8)
+      )
+      setSubmenuPositioner({
+        position: 'fixed',
+        top: `${top}px`,
+        left: `${left}px`,
+        right: 'auto',
+        bottom: 'auto',
+        transform: 'none',
+        width: `${width}px`,
+        maxHeight: `${Math.max(120, viewportH - top - 8)}px`,
+        overflowY: 'auto',
+        zIndex: 91
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [menuOpen, submenu])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: light)')
@@ -320,6 +434,7 @@ export default function App() {
       const resolved = theme === 'system' ? (media.matches ? 'light' : 'dark') : theme
       document.documentElement.dataset.theme = resolved
       document.documentElement.style.colorScheme = resolved
+      setResolvedTheme(resolved)
     }
     apply()
     localStorage.setItem('shen-theme', theme)
@@ -575,27 +690,44 @@ export default function App() {
 
   const play = useCallback((track: Track) => {
     setCurrent(track)
+    toast({
+      variant: 'song',
+      title: track.title,
+      description: `${track.artist || 'Unknown artist'} · Playing here`,
+      artwork: coverUrl(track),
+      tag: 'now',
+      action: { label: 'Open player', onClick: () => setView('now') },
+      duration: 4200
+    })
   }, [])
 
   const queue = useCallback(
-    (track: Track) =>
-      run(async () => {
-        await queueByUrl(track.url)
+    (track: Track) => {
+      const promise = queueByUrl(track.url).then(async () => {
         await refreshStatus()
-      }),
-    [run, refreshStatus]
+      })
+      promiseToast(promise, {
+        loading: 'Adding to queue',
+        description: track.title,
+        success: `${track.title} queued`,
+        error: (err) => errorMessage(err)
+      })
+    },
+    [refreshStatus]
   )
 
-  // Start a track in Discord with a loader on that row instead of a global
-  // refresh spinner.
+  // Start a track in Discord: the Sonner alert runs the liquid-glass action
+  // button with a circular loader until Shen has joined the voice channel,
+  // then plays the blue ring sweep on success.
   const startDiscord = useCallback(
     async (track: Track) => {
       const key = trackKey(track)
       setDiscordPending(key)
       setError('')
       const toastId = toast({
-        tone: 'loading',
+        variant: 'discord-loading',
         title: 'Starting in Discord',
+        tag: 'Playing in Discord',
         description: track.title
       })
       try {
@@ -603,11 +735,35 @@ export default function App() {
         // Discord owns playback now; drop the local track so Now Playing
         // follows the server queue instead of the last browser play.
         setCurrent(null)
-        await refreshStatus()
+        let joined: Status | null = null
+        const deadline = Date.now() + 12000
+        while (Date.now() < deadline) {
+          const latest = await getStatus().catch(() => null)
+          if (latest) {
+            const hasVoiceList = Array.isArray(latest.guilds) && latest.guilds.length > 0
+            const inVoice = Boolean(latest.guilds?.some((guild) => guild.inVoice))
+            const active =
+              Boolean(latest.nowPlaying) &&
+              (latest.playing || latest.nowPlaying?.url === track.url)
+            if (inVoice || (!hasVoiceList && active)) {
+              joined = latest
+              break
+            }
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 700))
+        }
+        const latest = joined ?? (await getStatus().catch(() => null))
+        if (latest) {
+          setStatus(import.meta.env.DEV ? devStatus(latest) : latest)
+        } else {
+          await refreshStatus()
+        }
+        const channelName = latest?.guilds?.find((guild) => guild.inVoice)?.voiceChannelName
         updateToast(toastId, {
-          tone: 'gate',
-          title: 'Playing in Discord',
-          description: `${track.title} · Shen`,
+          variant: 'discord-ready',
+          title: 'Starting in Discord',
+          tag: 'Playing in Discord',
+          description: channelName ? `${track.title} · ${channelName}` : track.title,
           duration: 5200
         })
       } catch (err) {
@@ -617,7 +773,6 @@ export default function App() {
           description: errorMessage(err),
           duration: 6000
         })
-        setError(errorMessage(err))
       } finally {
         setDiscordPending(null)
       }
@@ -625,8 +780,8 @@ export default function App() {
     [refreshStatus]
   )
 
-  // Gate the first Discord start behind AgentGate; choosing "This session"
-  // remembers the answer until Shen restarts.
+  // Gate the first Discord start behind the ReUI dialog; choosing
+  // "This session" remembers the answer until Shen restarts.
   const requestDiscord = useCallback(
     (track: Track) => {
       if (gateSession) {
@@ -639,13 +794,19 @@ export default function App() {
   )
 
   const save = useCallback(
-    (track: Track) =>
-      run(async () => {
-        await saveByUrl(track.url)
+    (track: Track) => {
+      const promise = saveByUrl(track.url).then(async () => {
         await refreshLibrary()
         await refreshStatus()
-      }),
-    [run, refreshLibrary, refreshStatus]
+      })
+      promiseToast(promise, {
+        loading: 'Saving to library',
+        description: track.title,
+        success: `Saved "${track.title}" to your library`,
+        error: (err) => errorMessage(err)
+      })
+    },
+    [refreshLibrary, refreshStatus]
   )
 
   const favorite = useCallback(
@@ -655,6 +816,13 @@ export default function App() {
         if (exists) await removeFavorite(trackKey(track))
         else await toggleFavorite(track)
         await refreshPlaylists()
+        toast({
+          title: exists ? 'Removed from favorites' : 'Added to favorites',
+          description: track.title,
+          icon: <Bookmark size={15} fill={exists ? 'none' : 'currentColor'} />,
+          closeButton: true,
+          duration: 3600
+        })
       }),
     [run, favorites, refreshPlaylists]
   )
@@ -665,12 +833,20 @@ export default function App() {
   )
 
   const addToPlaylist = useCallback(
-    (playlistId: string, track: Track) =>
-      run(async () => {
-        const updated = await addTrackToPlaylist(playlistId, track)
+    (playlistId: string, track: Track) => {
+      const name = playlists.find((playlist) => playlist.id === playlistId)?.name ?? 'playlist'
+      const promise = addTrackToPlaylist(playlistId, track).then((updated) => {
         setPlaylists((list) => list.map((p) => (p.id === updated.id ? updated : p)))
-      }),
-    [run]
+        return updated
+      })
+      promiseToast(promise, {
+        loading: 'Adding to playlist',
+        description: track.title,
+        success: `Added to ${name}`,
+        error: (err) => errorMessage(err)
+      })
+    },
+    [playlists]
   )
 
   const runSearch = useCallback(
@@ -730,6 +906,7 @@ export default function App() {
       title: 'Sign in with Discord',
       description: 'Sync your library, playlists and queue across devices.',
       duration: Infinity,
+      closeButton: true,
       action: {
         label: 'Sign in',
         onClick: () => {
@@ -1048,58 +1225,38 @@ export default function App() {
     status?.guilds?.find((entry) => entry.id === status.guildId) ??
     null
 
-  // Real user-facing updates for the sidebar card (no build/dev noise).
-  const notifications: AppNotification[] = (() => {
-    const list: AppNotification[] = []
+  // Only real app updates belong in the notification inbox; live status stays
+  // on the Now Playing and Status pages.
+  const notifications: InboxNotification[] = (() => {
+    const list: InboxNotification[] = []
     if (update.state === 'downloaded') {
       list.push({
         id: 'update',
         title: 'Update ready to install',
-        subtitle: `Shen ${update.version} installs on restart`,
-        time: 'now'
+        detail: `Shen ${update.version} installs on restart`,
+        time: 'now',
+        unread: true,
+        icon: <RefreshCw size={15} />
       })
     } else if (update.state === 'available' || update.state === 'downloading') {
-      list.push({ id: 'update', title: updateInfo.title, subtitle: updateInfo.body, time: 'now' })
+      list.push({
+        id: 'update',
+        title: updateInfo.title,
+        detail: updateInfo.body,
+        time: 'now',
+        unread: true,
+        icon: <RefreshCw size={15} />
+      })
     } else if (update.state === 'error') {
       list.push({
         id: 'update',
         title: 'Update check failed',
-        subtitle: updateInfo.body,
+        detail: updateInfo.body,
         time: 'now',
-        tone: 'danger'
-      })
-    } else if (update.state === 'idle') {
-      list.push({
-        id: 'update',
-        title: 'You are up to date',
-        subtitle: `Shen ${appVersion}`,
-        time: 'now'
+        unread: true,
+        icon: <RefreshCw size={15} />
       })
     }
-
-    list.push({
-      id: 'discord',
-      title: status?.botReady ? 'Discord connected' : 'Discord offline',
-      subtitle: statusGuild?.voiceChannelName
-        ? `Playing in ${statusGuild.voiceChannelName}`
-        : statusGuild?.name
-          ? `Ready in ${statusGuild.name}`
-          : 'Remote playback in your server',
-      time: 'live',
-      tone: status?.botReady ? 'success' : 'danger'
-    })
-
-    const queueLength = status?.queueLength ?? 0
-    list.push({
-      id: 'queue',
-      title: queueLength > 0 ? `${queueLength} in the queue` : 'Queue is empty',
-      subtitle: status?.nowPlaying?.title
-        ? `Now playing ${status.nowPlaying.title}`
-        : 'Add something from Search',
-      time: 'live',
-      count: queueLength || undefined
-    })
-
     return list
   })()
 
@@ -1109,62 +1266,56 @@ export default function App() {
     setView(next)
     if (next !== 'playlists') setSelectedPlaylist(null)
   }
-  type MenuAction = {
-    id: string
-    label: string
-    icon: ReactNode
-    run: () => void
+  const openNotification = (item: InboxNotification) => {
+    if (item.id === 'update') {
+      setUpdateOpen(true)
+      void window.shen?.checkForUpdates()
+    }
   }
   const copyNowPlaying = async () => {
     const track = status?.nowPlaying ?? current
     if (!track) {
-      toast({ title: 'Nothing playing', description: 'Start a track first.' })
+      toast({ title: 'Nothing playing' })
       return
     }
     try {
       await navigator.clipboard.writeText(
-        `${track.title} — ${track.artist || 'Unknown artist'}\n${track.url}`
+        `${track.title} - ${track.artist || 'Unknown artist'}\n${track.url}`
       )
-      toast({ tone: 'success', title: 'Copied now playing', description: track.title })
+      toast({
+        tone: 'success',
+        title: 'Copied now playing',
+        description: track.title,
+        closeButton: true
+      })
     } catch {
       toast({ tone: 'error', title: 'Could not copy the track' })
     }
   }
-  const menuActions: MenuAction[] = [
-    {
-      id: 'notifications',
-      label: notifications.length
-        ? `Notifications (${notifications.length})`
-        : 'Notifications',
-      icon: <Bell size={15} />,
-      run: () => setNotificationsOpen(true)
-    },
-    {
-      id: 'copy',
-      label: 'Copy now playing',
-      icon: <Copy size={15} />,
-      run: () => void copyNowPlaying()
-    },
-    {
-      id: 'background',
-      label: `Background: ${background === 'halftone' ? 'Halftone Flow' : 'Soft Aurora'}`,
-      icon: <Sparkles size={15} />,
-      run: () => setBackground(background === 'halftone' ? 'aurora' : 'halftone')
-    },
-    {
-      id: 'theme',
-      label: `Theme: ${theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'System'}`,
-      icon: theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />,
-      run: () => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: <SettingsIcon size={15} />,
-      run: () => openView('settings')
-    }
-  ]
-  const visibleActions = menuActions
+  const appearanceName = (value: 'aurora' | 'halftone') =>
+    value === 'halftone' ? 'Halftone Flow' : 'Soft Aurora'
+  const themeName = (value: Theme) =>
+    value === 'dark' ? 'Dark' : value === 'light' ? 'Light' : 'System'
+  const notifyAppearance = (nextBackground: 'aurora' | 'halftone', nextTheme: Theme) => {
+    toast({
+      variant: 'status',
+      title: 'Appearance updated',
+      rows: [
+        { label: 'Background', value: appearanceName(nextBackground) },
+        { label: 'Theme', value: themeName(nextTheme) }
+      ],
+      action: { label: 'Open settings', onClick: () => openView('settings') },
+      duration: 3600
+    })
+  }
+  const applyBackground = (next: 'aurora' | 'halftone') => {
+    setBackground(next)
+    notifyAppearance(next, theme)
+  }
+  const applyTheme = (next: Theme) => {
+    setTheme(next)
+    notifyAppearance(background, next)
+  }
 
   const renderTrackList = (
     list: Track[],
@@ -1232,16 +1383,146 @@ export default function App() {
       ) : null}
       <header className="titlebar">
         <div className="tb-group">
-          <button
-            ref={menuButtonRef}
-            className={`tb-btn${menuOpen ? ' active' : ''}`}
-            onClick={() => setMenuOpen((v) => !v)}
-            title="Menu"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
+          <DropdownMenu
+            open={menuOpen}
+            onOpenChange={(open) => {
+              setMenuOpen(open)
+              if (!open) setSubmenu(null)
+            }}
           >
-            <Menu size={15} />
-          </button>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  ref={menuButtonRef}
+                  className={`tb-btn${menuOpen ? ' active' : ''}`}
+                  title="Menu"
+                  aria-label="Menu"
+                  aria-haspopup="menu"
+                />
+              }
+            >
+              <Menu size={15} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              side="bottom"
+              sideOffset={6}
+              positionerClassName="appmenu-positioner"
+              positionerStyle={menuPositioner}
+              className="appmenu-panel"
+            >
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => void copyNowPlaying()}>
+                  <Copy size={15} />
+                  <span>Copy now playing</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openView('settings')}>
+                  <SettingsIcon size={15} />
+                  <span>Settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuSub
+                  onOpenChange={(open) =>
+                    setSubmenu((current) =>
+                      open ? 'appearance' : current === 'appearance' ? null : current
+                    )
+                  }
+                >
+                  <DropdownMenuSubTrigger ref={appearanceTriggerRef}>
+                    <Sparkles size={15} />
+                    <span>Appearance</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent
+                      side="right"
+                      sideOffset={6}
+                      positionerClassName="appmenu-sub-positioner"
+                      positionerStyle={submenu === 'appearance' ? submenuPositioner : undefined}
+                      className="appmenu-sub"
+                    >
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem onClick={() => applyBackground('halftone')}>
+                          <Sparkles size={15} />
+                          <span className="appmenu-item-label">Halftone Flow</span>
+                          {background === 'halftone' ? (
+                            <Check size={14} className="appmenu-check" />
+                          ) : null}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => applyBackground('aurora')}>
+                          <Sparkles size={15} />
+                          <span className="appmenu-item-label">Soft Aurora</span>
+                          {background === 'aurora' ? (
+                            <Check size={14} className="appmenu-check" />
+                          ) : null}
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem onClick={() => applyTheme('dark')}>
+                          <Moon size={15} />
+                          <span className="appmenu-item-label">Dark</span>
+                          {theme === 'dark' ? (
+                            <Check size={14} className="appmenu-check" />
+                          ) : null}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => applyTheme('light')}>
+                          <Sun size={15} />
+                          <span className="appmenu-item-label">Light</span>
+                          {theme === 'light' ? (
+                            <Check size={14} className="appmenu-check" />
+                          ) : null}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => applyTheme('system')}>
+                          <Monitor size={15} />
+                          <span className="appmenu-item-label">System</span>
+                          {theme === 'system' ? (
+                            <Check size={14} className="appmenu-check" />
+                          ) : null}
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
+                <DropdownMenuSub
+                  onOpenChange={(open) =>
+                    setSubmenu((current) =>
+                      open ? 'shen' : current === 'shen' ? null : current
+                    )
+                  }
+                >
+                  <DropdownMenuSubTrigger ref={shenTriggerRef}>
+                    <RefreshCw size={15} />
+                    <span>Shen</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent
+                      side="right"
+                      sideOffset={6}
+                      positionerClassName="appmenu-sub-positioner"
+                      positionerStyle={submenu === 'shen' ? submenuPositioner : undefined}
+                      className="appmenu-sub"
+                    >
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setUpdateOpen(true)
+                            void window.shen?.checkForUpdates()
+                          }}
+                        >
+                          <RefreshCw size={15} />
+                          <span>Update Shen</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openView('about')}>
+                          <Info size={15} />
+                          <span>About &amp; support</span>
+                          <DropdownMenuShortcut>{appVersion}</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button
             className="tb-btn"
             onClick={() => setSidebarOpen((v) => !v)}
@@ -1253,48 +1534,6 @@ export default function App() {
         </div>
         <div className="titlebar-spacer" />
       </header>
-
-      <AnchoredMenu
-        open={menuOpen}
-        anchorRef={menuButtonRef}
-        placement="bottom-start"
-        label="Quick actions"
-        onClose={() => setMenuOpen(false)}
-        className="reui-menu--wide"
-      >
-        <div className="reui-menu-label">Quick actions</div>
-        {visibleActions.slice(0, 2).map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            role="menuitem"
-            className="reui-menu-item"
-            onClick={() => {
-              action.run()
-              setMenuOpen(false)
-            }}
-          >
-            {action.icon}
-            <span>{action.label}</span>
-          </button>
-        ))}
-        <div className="reui-menu-sep" />
-        {visibleActions.slice(2).map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            role="menuitem"
-            className="reui-menu-item"
-            onClick={() => {
-              action.run()
-              setMenuOpen(false)
-            }}
-          >
-            {action.icon}
-            <span>{action.label}</span>
-          </button>
-        ))}
-      </AnchoredMenu>
 
       <div className={`app${sidebarOpen ? '' : ' collapsed'}`}>
         <aside className={`sidebar${sidebarOpen ? '' : ' collapsed'}`}>
@@ -1348,61 +1587,60 @@ export default function App() {
           </div>
         ) : null}
         <div className="sidebar-footer">
-          <NotificationList items={notifications} onOpen={() => setNotificationsOpen(true)} />
-          {user ? (
-            <div className="account-wrap">
-              <ProfileMenu
-                user={user}
-                onProfile={() => {
-                  if (user.id) {
-                    window.open(
-                      `https://discord.com/users/${user.id}`,
-                      '_blank',
-                      'noopener,noreferrer'
-                    )
+          <div className="sidebar-footer-row">
+            {user ? (
+              <div className="account-wrap">
+                <ProfileMenu
+                  onProfile={() => {
+                    if (user.id) {
+                      window.open(
+                        `https://discord.com/users/${user.id}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      )
+                    }
+                  }}
+                  onNowPlaying={() => openView('now')}
+                  onSettings={() => openView('settings')}
+                  onSignOut={signOut}
+                  trigger={
+                    <button className="account-card" title="Account menu">
+                      <span className="account-flow" aria-hidden="true">
+                        <HalftoneFlow speed={0.55} opacity={0.62} />
+                      </span>
+                      <span className="account-flow-veil" aria-hidden="true" />
+                      <span className="account-avatar-wrap">
+                        <img
+                          className="account-avatar"
+                          src={user.avatar ?? undefined}
+                          alt=""
+                          onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
+                        />
+                        <span className="account-presence" aria-hidden="true" />
+                      </span>
+                      <div className="account-meta">
+                        <div className="account-name">
+                          {user.global_name || user.username || 'Shen user'}
+                        </div>
+                        <div className="muted account-provider">
+                          <DiscordIcon width={9} height={9} /> Signed in
+                        </div>
+                      </div>
+                    </button>
                   }
-                }}
-                onNowPlaying={() => openView('now')}
-                onSettings={() => openView('settings')}
-                onUpdate={() => {
-                  setUpdateOpen(true)
-                  void window.shen?.checkForUpdates()
-                }}
-                onNotifications={() => setNotificationsOpen(true)}
-                onSupport={() => openView('about')}
-                onSignOut={signOut}
-                trigger={
-                  <button className="account-card" title="Account menu">
-                    <span className="account-flow" aria-hidden="true">
-                      <HalftoneFlow speed={0.55} opacity={0.62} />
-                    </span>
-                    <span className="account-flow-veil" aria-hidden="true" />
-                    <span className="account-avatar-wrap">
-                      <img
-                        className="account-avatar"
-                        src={user.avatar ?? undefined}
-                        alt=""
-                        onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
-                      />
-                      <span className="account-presence" aria-hidden="true" />
-                    </span>
-                    <div className="account-meta">
-                      <div className="account-name">
-                        {user.global_name || user.username || 'Shen user'}
-                      </div>
-                      <div className="muted account-provider">
-                        <DiscordIcon width={9} height={9} /> Signed in
-                      </div>
-                    </div>
-                  </button>
-                }
-              />
-            </div>
-          ) : (
-            <button className="signin" onClick={signIn} title="Sign in with Discord">
-              <DiscordIcon width={15} height={15} /> <span>Sign in with Discord</span>
-            </button>
-          )}
+                />
+              </div>
+            ) : (
+              <button className="signin" onClick={signIn} title="Sign in with Discord">
+                <DiscordIcon width={15} height={15} /> <span>Sign in with Discord</span>
+              </button>
+            )}
+            <IllosNotificationsPopover
+              items={notifications}
+              placement="top-start"
+              onOpenItem={openNotification}
+            />
+          </div>
           {!user && signedInHint ? (
             <div className="signin-hint" role="status">
               <div className="signin-hint-head">
@@ -1863,14 +2101,7 @@ export default function App() {
                   </div>
                 </>
               ) : (
-                <div className="spark-grid">
-                  {[0, 1, 2, 3].map((i) => (
-                    <div className="spark-card" key={i}>
-                      <div className="skeleton skeleton-line" style={{ width: '30%' }} />
-                      <div className="skeleton skeleton-spikes" />
-                    </div>
-                  ))}
-                </div>
+                <StatusSkeleton />
               )}
             </div>
           ) : null}
@@ -2382,80 +2613,6 @@ export default function App() {
         </div>
       ) : null}
 
-      {notificationsOpen ? (
-        <div className="modal-backdrop" onClick={() => setNotificationsOpen(false)}>
-          <div
-            className="notif-center"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Notifications"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <Frame className="reui-dialog-frame w-full" spacing="sm">
-              <FrameHeader className="notif-center-head">
-                <div className="notif-center-head-copy">
-                  <FrameTitle>Notifications</FrameTitle>
-                  <FrameDescription>
-                    Updates, Discord playback and queue activity.
-                  </FrameDescription>
-                </div>
-                <button
-                  type="button"
-                  className="reui-dialog-close"
-                  onClick={() => setNotificationsOpen(false)}
-                  aria-label="Close"
-                >
-                  <X size={14} />
-                </button>
-              </FrameHeader>
-              <FramePanel className="notif-center-panel">
-                <div className="notif-center-list">
-                  {notifications.length === 0 ? (
-                    <div className="empty">Nothing new right now.</div>
-                  ) : (
-                    notifications.map((item) => (
-                      <div
-                        className={`notif-center-item is-${item.tone ?? 'default'}`}
-                        key={item.id}
-                      >
-                        <span className="notif-center-dot" aria-hidden="true" />
-                        <div className="notif-center-copy">
-                          <div className="notif-center-title">{item.title}</div>
-                          <div className="notif-center-sub">{item.subtitle}</div>
-                        </div>
-                        <span className="notif-center-time">{item.time}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </FramePanel>
-              <FrameFooter className="notif-center-foot">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    setNotificationsOpen(false)
-                    setUpdateOpen(true)
-                  }}
-                >
-                  <RefreshCw size={13} /> Update Shen
-                </button>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => {
-                    setNotificationsOpen(false)
-                    openView('about')
-                  }}
-                >
-                  <LifeBuoy size={13} /> About &amp; support
-                </button>
-              </FrameFooter>
-            </Frame>
-          </div>
-        </div>
-      ) : null}
-
       {importSummary ? (
         <ImportDialog
           summary={importSummary}
@@ -2477,12 +2634,10 @@ export default function App() {
           onClose={() => setGateTrack(null)}
           onDecision={(decision, scope) => {
             const track = gateTrack
+            setGateTrack(null)
             if (decision === 'allow') {
               if (scope === 'session') setGateSession(true)
-              window.setTimeout(() => setGateTrack(null), 380)
               void startDiscord(track)
-            } else if (decision === 'deny') {
-              window.setTimeout(() => setGateTrack(null), 380)
             }
           }}
         />
@@ -2498,7 +2653,7 @@ export default function App() {
         onInstall={() => void window.shen?.installUpdate()}
       />
 
-      <Toaster />
+      <Toaster theme={resolvedTheme} />
     </div>
   )
 }
@@ -3047,6 +3202,122 @@ function StatArt({ covers, fallback }: { covers: string[]; fallback: ReactNode }
         />
       ))}
     </span>
+  )
+}
+
+function StatusSkeleton() {
+  const bars = (row: number) =>
+    Array.from({ length: SPIKE_SLOTS }, (_, index) => 24 + ((index * 17 + row * 29) % 66))
+  return (
+    <div className="status-skeleton" aria-busy="true" aria-label="Loading status">
+      <div className="status-conn-card">
+        <div className="msc status-skel-card">
+          <div className="msc-head">
+            <div className="msc-heading">
+              <div className="skeleton skeleton-line" style={{ width: 96 }} />
+              <div
+                className="skeleton skeleton-line short"
+                style={{ width: 146, marginTop: 8 }}
+              />
+            </div>
+            <div className="skeleton status-skel-icon" />
+          </div>
+          <div className="msc-value status-skel-value">
+            <div className="skeleton skeleton-line" style={{ width: 122, height: 32 }} />
+            <div className="skeleton skeleton-line" style={{ width: 26 }} />
+          </div>
+          <div className="msc-bars status-skel-bars" aria-hidden="true">
+            {bars(1).map((height, index) => (
+              <span key={index} className="skeleton" style={{ height: `${height}%` }} />
+            ))}
+          </div>
+          <div className="msc-foot">
+            <div className="skeleton skeleton-line" style={{ width: 68 }} />
+            <div className="skeleton skeleton-line" style={{ width: 58 }} />
+            <div className="skeleton skeleton-line" style={{ width: 52 }} />
+          </div>
+        </div>
+        <div className="status-conn-meta status-skel-meta">
+          <div className="status-skel-people">
+            <div className="skeleton status-skel-avatar" />
+            <div className="skeleton status-skel-avatar status-skel-avatar--back" />
+            <div className="status-skel-lines">
+              <div className="skeleton skeleton-line" style={{ width: 88 }} />
+              <div className="skeleton skeleton-line short" style={{ width: 64 }} />
+            </div>
+          </div>
+          <div className="status-skel-lines is-right">
+            <div className="skeleton skeleton-line" style={{ width: 98 }} />
+            <div className="skeleton skeleton-line short" style={{ width: 66 }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="status-skel-vitals" aria-hidden="true">
+        <div className="status-skel-vitals-copy">
+          <div className="skeleton skeleton-line" style={{ width: 118, height: 12 }} />
+          <div className="status-skel-vitals-stats">
+            {[0, 1].map((row) => (
+              <div className="status-skel-stat" key={row}>
+                <span className="skeleton status-skel-dot" />
+                <div className="status-skel-lines">
+                  <div
+                    className="skeleton skeleton-line"
+                    style={{ width: row === 0 ? 92 : 78 }}
+                  />
+                  <div className="skeleton skeleton-line short" style={{ width: 48 }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="status-skel-rings">
+          <span className="status-skel-ring is-outer" />
+          <span className="status-skel-ring is-mid" />
+          <span className="status-skel-ring is-inner" />
+          <span className="skeleton status-skel-hub" />
+        </div>
+      </div>
+
+      <div className="spark-grid">
+        {[0, 1, 2, 3].map((card) => (
+          <div className="msc status-skel-card" key={card}>
+            <div className="msc-head">
+              <div className="msc-heading">
+                <div className="skeleton skeleton-line" style={{ width: 72 + card * 8 }} />
+                <div
+                  className="skeleton skeleton-line short"
+                  style={{ width: 112 + card * 4, marginTop: 8 }}
+                />
+              </div>
+              <div className="skeleton status-skel-icon" />
+            </div>
+            <div className="msc-value status-skel-value">
+              <div
+                className="skeleton skeleton-line"
+                style={{ width: 88 + card * 9, height: 30 }}
+              />
+              <div className="skeleton skeleton-line" style={{ width: 22 }} />
+            </div>
+            <div className="msc-bars status-skel-bars" aria-hidden="true">
+              {bars(card + 2).map((height, index) => (
+                <span key={index} className="skeleton" style={{ height: `${height}%` }} />
+              ))}
+            </div>
+            <div className="msc-foot">
+              <div className="skeleton skeleton-line" style={{ width: 62 }} />
+              <div className="skeleton skeleton-line" style={{ width: 54 }} />
+              <div className="skeleton skeleton-line" style={{ width: 46 }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="nf-foot status-skel-foot">
+        <div className="skeleton skeleton-line" style={{ width: 186 }} />
+        <div className="skeleton status-skel-button" />
+      </div>
+    </div>
   )
 }
 

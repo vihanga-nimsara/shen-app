@@ -6449,7 +6449,6 @@ input[type='range']:disabled::-webkit-slider-thumb {
   pointer-events: none;
 }
 .glass-action:hover:not(:disabled) {
-  transform: translateY(-1px);
   filter: brightness(1.06);
 }
 .glass-action:hover:not(:disabled) .glass-action-surface {
@@ -7128,6 +7127,12 @@ input[type='range']:disabled::-webkit-slider-thumb {
   border-color: var(--ring-base) !important;
   border-radius: 14px !important;
   box-shadow: var(--elevation-floating), inset 0 0 0 0.5px var(--ring-base), var(--panel-glow);
+}
+/* Keep toast height stable on hover/expand: use the real content height and
+   never collapse to a stale measured height. */
+[data-sonner-toaster] [data-sonner-toast][data-expanded='true'] {
+  height: auto !important;
+  min-height: var(--initial-height);
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-description] {
   color: var(--text-faint) !important;

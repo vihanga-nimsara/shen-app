@@ -1,6 +1,6 @@
 {
   "name": "shen-app",
-  "version": "0.3.46",
+  "version": "0.3.47",
   "private": true,
   "type": "module",
   "description": "Shen — a desktop music companion with a real UI",
